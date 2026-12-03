@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account, profile preferences, and memorization state owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "User email address (PII, owner-only)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "User nickname displayed in the dashboard."
+        },
+        "avatar": {
+          "type": "string",
+          "enum": ["crescent", "star8", "mosque", "book", "sprout", "flame", "trophy", "target"],
+          "description": "Selected flat SVG avatar identifier."
+        },
+        "target": {
+          "type": "number",
+          "description": "Daily word goal (20, 50, 100, or 200)."
+        },
+        "sound": {
+          "type": "boolean",
+          "description": "Whether UI sound effects are enabled."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "description": "UI theme preference."
+        },
+        "fs": {
+          "type": "number",
+          "description": "Arabic font scale factor between 0.85 and 1.3."
+        },
+        "rq": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "description": "Selected murottal reciter folder identifier."
+        },
+        "lastPage": {
+          "type": "number",
+          "description": "Last opened mushaf page (0-604)."
+        },
+        "perfectCount": {
+          "type": "number",
+          "description": "Count of pages completed without mistakes."
+        },
+        "badges": {
+          "type": "array",
+          "description": "List of unlocked achievement badge names (max 10)."
+        },
+        "completedPages": {
+          "type": "array",
+          "description": "List of completed mushaf page numbers 1-604 (max 604)."
+        },
+        "browseMode": {
+          "type": "string",
+          "enum": ["juz", "surah", "page"],
+          "description": "Last active Belajar browse tab."
+        },
+        "learnRead": {
+          "type": "boolean",
+          "description": "Whether Belajar opens pages in Baca dan dengar mode."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the user opts into appearing on the simple user directory."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "avatar",
+        "target",
+        "sound",
+        "theme",
+        "fs",
+        "rq",
+        "lastPage",
+        "perfectCount",
+        "badges",
+        "completedPages",
+        "browseMode",
+        "learnRead",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyStudyLog": {
+      "title": "DailyStudyLog",
+      "description": "Per-day memorization activity log owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase UID."
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Local calendar date YYYY-MM-DD."
+        },
+        "w": {
+          "type": "number",
+          "description": "Correct words answered on this date."
+        },
+        "c": {
+          "type": "number",
+          "description": "Correct attempts count."
+        },
+        "x": {
+          "type": "number",
+          "description": "Incorrect attempts count."
+        },
+        "s": {
+          "type": "number",
+          "description": "Stars earned on this date."
+        },
+        "p": {
+          "type": "number",
+          "description": "Pages completed on this date."
+        },
+        "t": {
+          "type": "number",
+          "description": "Study seconds recorded on this date."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "dateKey", "w", "c", "x", "s", "p", "t", "updatedAt"]
+    },
+    "MemorizationProject": {
+      "title": "MemorizationProject",
+      "description": "A personal memorization project/target plan created and saved per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Project title, e.g. Hafalan Juz Amma."
+        },
+        "startPage": {
+          "type": "number",
+          "description": "Starting mushaf page (1-604)."
+        },
+        "endPage": {
+          "type": "number",
+          "description": "Ending mushaf page (1-604)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional short personal memorization note."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "jeda", "selesai"],
+          "description": "Current project status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "startPage",
+        "endPage",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicUserProfile": {
+      "title": "PublicUserProfile",
+      "description": "Non-PII public summary card for the simple user directory.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display nickname."
+        },
+        "avatar": {
+          "type": "string",
+          "enum": ["crescent", "star8", "mosque", "book", "sprout", "flame", "trophy", "target"],
+          "description": "Avatar icon identifier."
+        },
+        "level": {
+          "type": "number",
+          "description": "Current level."
+        },
+        "pagesDone": {
+          "type": "number",
+          "description": "Total completed pages."
+        },
+        "totalStars": {
+          "type": "number",
+          "description": "Total stars earned."
+        },
+        "target": {
+          "type": "number",
+          "description": "Daily word goal."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Controls directory visibility."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatar",
+        "level",
+        "pagesDone",
+        "totalStars",
+        "target",
+        "isPublic",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private owner-only user account document containing PII and memorization state."
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyStudyLog" },
+      "description": "Owner-only daily memorization statistics per calendar date."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/MemorizationProject" },
+      "description": "Owner-only personal memorization projects saved per user."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicUserProfile" },
+      "description": "Publicly readable non-PII user summaries for the simple user directory."
+    }
+  }
+}

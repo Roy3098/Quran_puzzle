@@ -1,0 +1,231 @@
+import type { DailyLog, IconName, Profile, ProgressStore } from '../types';
+import { JP, juzOf, snm } from '../utils/quran';
+import {
+  HARI,
+  accN,
+  ago,
+  calcStreak,
+  dk,
+  doneCount,
+  getDay,
+  levelOf,
+  nextUnfinishedPage,
+  pagesDone,
+  totalXp,
+} from '../utils/storage';
+import { BarChart, ProgressRing } from './Charts';
+import { Avatar, Icon } from './Icons';
+
+interface HomeViewProps {
+  st: ProgressStore;
+  profile: Profile;
+  log: DailyLog;
+  projectsCount: number;
+  onStartPage: (page: number) => void;
+  onOpenProjects: () => void;
+}
+
+export function HomeView({
+  st,
+  profile,
+  log,
+  projectsCount,
+  onStartPage,
+  onOpenProjects,
+}: HomeViewProps) {
+  const today = getDay(log, dk(new Date()));
+  const pd = pagesDone(st);
+  const streak = calcStreak(log);
+  const xp = totalXp(log);
+  const lv = levelOf(xp);
+  const into = xp % 500;
+  const targetRatio = Math.min(1, today.w / profile.target);
+  const nx = nextUnfinishedPage(st, profile.last);
+  const a7 = accN(log, 7);
+  const juzDone = JP.filter((ps) => doneCount(st, ps) === ps.length).length;
+
+  const msg =
+    today.w >= profile.target
+      ? 'Target hari ini tercapai. Barakallahu fiik!'
+      : streak > 0
+        ? 'Pertahankan semangatmu hari ini.'
+        : 'Yuk mulai hafalan hari ini, satu halaman saja.';
+
+  const challenges: [string, number, number][] = [
+    ['Jawab 30 kata dengan benar', today.c, 30],
+    ['Selesaikan 1 halaman', today.p, 1],
+    ['Capai target harian', today.w, profile.target],
+  ];
+
+  const days = Array.from({ length: 7 }, (_, i) => ago(6 - i));
+
+  const statTiles: { icon: IconName; color: string; value: string; label: string }[] = [
+    { icon: 'flame', color: '#e2603f', value: `${streak} hari`, label: 'Beruntun' },
+    { icon: 'star', color: '#d99a2b', value: xp.toLocaleString('id-ID'), label: 'Total bintang' },
+    {
+      icon: 'target',
+      color: '#0e9f7e',
+      value: a7 == null ? '–' : `${a7}%`,
+      label: 'Akurasi 7 hari',
+    },
+    { icon: 'book', color: '#2f6fd1', value: `${pd}/604`, label: 'Halaman selesai' },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="q-hero">
+        <Avatar avatar={profile.av} size="xl" />
+        <div className="flex-1 min-w-0">
+          <h1 className="text-[1.45rem] sm:text-[1.6rem] font-extrabold leading-tight">
+            Assalamu’alaikum, {profile.name}
+          </h1>
+          <p className="opacity-90 text-[0.92rem] mt-1 mb-3">{msg}</p>
+          <div className="flex items-center gap-2.5 text-[0.8rem] font-bold tabular">
+            <span>Level {lv}</span>
+            <div className="flex-1 h-2.5 bg-white/20 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[var(--acc)] rounded-full transition-all duration-300"
+                style={{ width: `${(into / 500) * 100}%` }}
+              />
+            </div>
+            <span>{into}/500</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {statTiles.map((tile) => (
+          <div
+            key={tile.label}
+            className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-3.5 flex flex-col gap-0.5 shadow-[var(--sh)]"
+          >
+            <div
+              className="grid place-items-center w-[38px] h-[38px] rounded-xl text-[1.2rem] mb-2"
+              style={{
+                color: tile.color,
+                backgroundColor: `color-mix(in srgb, ${tile.color} 15%, transparent)`,
+              }}
+            >
+              <Icon name={tile.icon} />
+            </div>
+            <b className="font-[var(--hd)] text-[1.4rem] leading-tight tabular">{tile.value}</b>
+            <span className="text-[0.78rem] text-[var(--mut)]">{tile.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="q-card">
+          <h3 className="text-[1.02rem] font-bold mb-2.5">Target harian</h3>
+          <div className="flex items-center gap-4">
+            <ProgressRing
+              progress={targetRatio}
+              valueText={today.w}
+              subText={`dari ${profile.target} kata`}
+            />
+            <div>
+              <b className="font-[var(--hd)] text-[1.6rem] tabular">
+                {Math.round(targetRatio * 100)}%
+              </b>
+              <p className="text-[0.88rem] text-[var(--mut)] mt-0.5">
+                {today.w >= profile.target
+                  ? 'Selesai, hebat!'
+                  : `Tinggal ${profile.target - today.w} kata lagi.`}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="q-card flex flex-col justify-between"
+          style={{ background: 'linear-gradient(160deg, var(--soft), var(--card) 70%)' }}
+        >
+          <div>
+            <h3 className="text-[1.02rem] font-bold mb-2.5">Lanjutkan hafalan</h3>
+            <div className="flex items-center gap-3.5">
+              <span className="sn big">
+                <span>{nx}</span>
+              </span>
+              <div>
+                <b className="text-[1.05rem] block">Juz {juzOf(nx)}</b>
+                <span
+                  className="block text-[1.6rem] leading-[1.3]"
+                  style={{ fontFamily: 'var(--ar)' }}
+                >
+                  سورة {snm(nx)}
+                </span>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="q-btn w-full mt-3 text-[1.02rem] py-3.5"
+            onClick={() => onStartPage(nx)}
+          >
+            <Icon name="play" />
+            Mulai halaman {nx}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="q-card">
+          <h3 className="text-[1.02rem] font-bold mb-2.5">Tantangan hari ini</h3>
+          <div>
+            {challenges.map(([label, val, max]) => {
+              const ok = val >= max;
+              return (
+                <div
+                  key={label}
+                  className="flex items-center gap-3 py-2.5 border-b border-[var(--line)] last:border-b-0 text-[0.92rem]"
+                >
+                  <span
+                    className={`grid place-items-center w-6 h-6 rounded-full border-2 shrink-0 ${
+                      ok
+                        ? 'bg-[var(--p)] border-[var(--p)] text-white'
+                        : 'border-[var(--line)] text-transparent'
+                    }`}
+                  >
+                    {ok && <Icon name="check" className="[stroke-width:3]" />}
+                  </span>
+                  <span className="flex-1">{label}</span>
+                  <small className="text-[var(--mut)] font-bold tabular">
+                    {Math.min(val, max)}/{max}
+                  </small>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="q-card">
+          <h3 className="text-[1.02rem] font-bold mb-2.5">Kata per hari</h3>
+          <BarChart
+            values={days.map((d) => getDay(log, dk(d)).w)}
+            labels={days.map((d) => HARI[d.getDay()])}
+            ariaLabel="Grafik batang kata per hari selama 7 hari terakhir"
+          />
+        </div>
+      </div>
+
+      <div className="q-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <h3 className="text-[1.02rem] font-bold mb-2">Progres Al-Qur’an</h3>
+          <div className="h-3 bg-[var(--line)] rounded-full overflow-hidden my-1.5">
+            <div
+              className="h-full bg-[var(--p)] rounded-full transition-all duration-300"
+              style={{ width: `${(pd / 604) * 100}%` }}
+            />
+          </div>
+          <p className="text-[0.88rem] text-[var(--mut)] mt-2 tabular">
+            {pd} dari 604 halaman selesai, {juzDone} dari 30 juz • {projectsCount} proyek tersimpan.
+          </p>
+        </div>
+        <button type="button" onClick={onOpenProjects} className="q-btn ghost shrink-0">
+          <Icon name="users" />
+          Proyek & Pengguna
+        </button>
+      </div>
+    </div>
+  );
+}

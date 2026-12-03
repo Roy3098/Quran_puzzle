@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(k) {
+      return k is string && k.size() == 10 && k.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'avatar',
+          'target',
+          'sound',
+          'theme',
+          'fs',
+          'rq',
+          'lastPage',
+          'perfectCount',
+          'badges',
+          'completedPages',
+          'browseMode',
+          'learnRead',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'avatar',
+          'target',
+          'sound',
+          'theme',
+          'fs',
+          'rq',
+          'lastPage',
+          'perfectCount',
+          'badges',
+          'completedPages',
+          'browseMode',
+          'learnRead',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && data.avatar in ['crescent', 'star8', 'mosque', 'book', 'sprout', 'flame', 'trophy', 'target']
+        && data.target in [20, 50, 100, 200]
+        && data.sound is bool
+        && data.theme in ['auto', 'light', 'dark']
+        && (data.fs is int || data.fs is float)
+        && data.fs >= 0.85
+        && data.fs <= 1.3
+        && data.rq is string
+        && data.rq.size() >= 3
+        && data.rq.size() <= 64
+        && data.lastPage is int
+        && data.lastPage >= 0
+        && data.lastPage <= 604
+        && data.perfectCount is int
+        && data.perfectCount >= 0
+        && data.perfectCount <= 100000
+        && data.badges is list
+        && data.badges.size() <= 10
+        && (data.badges.size() == 0 || data.badges[0] is string)
+        && data.completedPages is list
+        && data.completedPages.size() <= 604
+        && (data.completedPages.size() == 0 || data.completedPages[0] is int)
+        && data.browseMode in ['juz', 'surah', 'page']
+        && data.learnRead is bool
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyStudyLog(data) {
+      return data.keys().hasAll(['userId', 'dateKey', 'w', 'c', 'x', 's', 'p', 't', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'dateKey', 'w', 'c', 'x', 's', 'p', 't', 'updatedAt'])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidDateKey(data.dateKey)
+        && (data.w is int || data.w is float) && data.w >= 0 && data.w <= 1000000
+        && (data.c is int || data.c is float) && data.c >= 0 && data.c <= 1000000
+        && (data.x is int || data.x is float) && data.x >= 0 && data.x <= 1000000
+        && (data.s is int || data.s is float) && data.s >= 0 && data.s <= 10000000
+        && (data.p is int || data.p is float) && data.p >= 0 && data.p <= 10000
+        && (data.t is int || data.t is float) && data.t >= 0 && data.t <= 8640000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemorizationProject(data) {
+      return data.keys().hasAll([
+          'userId',
+          'title',
+          'startPage',
+          'endPage',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'title',
+          'startPage',
+          'endPage',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 80
+        && data.startPage is int
+        && data.startPage >= 1
+        && data.startPage <= 604
+        && data.endPage is int
+        && data.endPage >= data.startPage
+        && data.endPage <= 604
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.status in ['aktif', 'jeda', 'selesai']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'avatar',
+          'level',
+          'pagesDone',
+          'totalStars',
+          'target',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'avatar',
+          'level',
+          'pagesDone',
+          'totalStars',
+          'target',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && data.avatar in ['crescent', 'star8', 'mosque', 'book', 'sprout', 'flame', 'trophy', 'target']
+        && data.level is int
+        && data.level >= 1
+        && data.level <= 10000
+        && data.pagesDone is int
+        && data.pagesDone >= 0
+        && data.pagesDone <= 604
+        && (data.totalStars is int || data.totalStars is float)
+        && data.totalStars >= 0
+        && data.totalStars <= 100000000
+        && data.target in [20, 50, 100, 200]
+        && data.isPublic is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'avatar',
+          'target',
+          'sound',
+          'theme',
+          'fs',
+          'rq',
+          'lastPage',
+          'perfectCount',
+          'badges',
+          'completedPages',
+          'browseMode',
+          'learnRead',
+          'isPublic',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+
+      match /dailyLogs/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerified()
+          && isOwner(userId)
+          && isValidDailyStudyLog(incoming())
+          && incoming().userId == userId
+          && incoming().dateKey == dateKey
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerified()
+          && isOwner(userId)
+          && isValidDailyStudyLog(incoming())
+          && incoming().userId == existing().userId
+          && incoming().dateKey == existing().dateKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['w', 'c', 'x', 's', 'p', 't', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isVerified() && isOwner(userId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(projectId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidMemorizationProject(incoming())
+          && incoming().userId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(projectId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidMemorizationProject(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'selesai'
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'startPage',
+            'endPage',
+            'notes',
+            'status',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(projectId) && isVerified() && isOwner(userId);
+      }
+    }
+
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || existing().isPublic == true);
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'avatar',
+          'level',
+          'pagesDone',
+          'totalStars',
+          'target',
+          'isPublic',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "My Quran",
+  "description": "Dashboard hafalan Al-Qur’an bergaya game dalam bahasa Indonesia: susun ayat kata demi kata per halaman mushaf, dilengkapi murottal, statistik, dan pencapaian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
