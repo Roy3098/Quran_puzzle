@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { LearnMode, LineToken, MushafRow, WordItem } from '../types';
+import type { LearnMode, LineToken, MushafRow, MushafViewMode, WordItem } from '../types';
 import {
   ALL,
   AR,
@@ -16,6 +16,7 @@ import {
   wlen,
 } from '../utils/quran';
 import { Icon } from './Icons';
+import { MushafTranslationPane } from './MushafTranslationPane';
 import { PlaybackSettingsModal, type PlaybackRangeConfig } from './PlaybackSettingsModal';
 
 interface GameViewProps {
@@ -173,6 +174,9 @@ export function GameView({
   const [slideDir, setSlideDir] = useState<0 | 1 | -1>(0);
   const [slideTick, setSlideTick] = useState(0);
 
+  // View mode toggle: 'mushaf' (Mushaf Biasa) vs 'translation' (Terjemah & Tafsir)
+  const [viewMode, setViewMode] = useState<MushafViewMode>('mushaf');
+
   // Memorize mode masking toggle
   const [maskMemorize, setMaskMemorize] = useState(false);
   const [revealedAyahKey, setRevealedAyahKey] = useState<string | null>(null);
@@ -215,6 +219,7 @@ export function GameView({
   const [armed, setArmed] = useState(false);
   const swipeRef = useRef({ x: 0, y: 0, t: 0 });
   const textRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   qariRef.current = qari;
   pgRef.current = pg;
@@ -423,8 +428,10 @@ export function GameView({
   }, []);
 
   useLayoutEffect(() => {
-    fitLines();
-  }, [fitLines, pg, runNonce, fontScale, readMode, idx, peekTarget]);
+    if (viewMode === 'mushaf') {
+      fitLines();
+    }
+  }, [fitLines, viewMode, pg, runNonce, fontScale, readMode, idx, peekTarget]);
 
   useEffect(() => {
     window.addEventListener('resize', fitLines);
@@ -433,21 +440,22 @@ export function GameView({
 
   // Auto-scroll current target word in test mode
   useEffect(() => {
-    if (readMode || !textRef.current) return;
+    if (readMode || viewMode !== 'mushaf' || !textRef.current) return;
     const curEl = textRef.current.querySelector('.w.cur');
     if (curEl) {
       curEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
-  }, [idx, readMode, pg, runNonce]);
+  }, [idx, readMode, viewMode, pg, runNonce]);
 
-  // Auto-scroll highlighted ayah in audio modes
+  // Auto-scroll highlighted ayah in audio/translation modes
   useEffect(() => {
-    if (!readMode || !aPl || !aS || !textRef.current) return;
-    const hlEl = textRef.current.querySelector(`[data-s="${aS}"][data-a="${aA}"]`);
+    const container = scrollContainerRef.current;
+    if (!aPl || !aS || !container) return;
+    const hlEl = container.querySelector(`[data-s="${aS}"][data-a="${aA}"]`);
     if (hlEl) {
       hlEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
-  }, [readMode, aPl, aS, aA]);
+  }, [viewMode, aPl, aS, aA]);
 
   const turn = useCallback(
     (delta: 1 | -1) => {
@@ -654,99 +662,149 @@ export function GameView({
   const repAyahText = repeatPerAyah === 0 ? '∞' : `${repeatPerAyah}x`;
   const repRangeText = repeatRange === 0 ? '∞' : `${repeatRange}x`;
 
+  const showPuzzleUI = viewMode === 'mushaf' && !readMode;
+  const modeTitle = isMemorizeMode
+    ? 'Menghafal'
+    : readMode
+      ? 'Baca & Dengar'
+      : 'Tes Hafalan';
+
   return (
     <section className="game-shell" aria-label="Area belajar halaman mushaf">
-      <div className="max-w-[600px] mx-auto h-full flex flex-col gap-2 p-2.5 sm:p-3">
-        {/* Top Control Bar */}
-        <div className="flex items-center gap-2 text-[0.92rem]">
-          <button
-            type="button"
-            onClick={handleExit}
-            aria-label="Kembali"
-            className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)] text-[1.1rem]"
-          >
-            <Icon name="back" />
-          </button>
-
-          {!readMode ? (
-            <>
-              <div className="flex gap-0.5" aria-label={`${hearts} dari 5 nyawa`}>
-                {Array.from({ length: 5 }, (_, i) => (
-                  <span
-                    key={i}
-                    className={`grid text-[1.1rem] ${
-                      i < hearts ? 'text-[var(--pink)]' : 'text-[var(--line)]'
-                    }`}
-                  >
-                    <Icon name="heart" />
-                  </span>
-                ))}
-              </div>
-              <div className="flex-1 h-2.5 bg-[var(--line)] rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-[width] duration-300"
-                  style={{
-                    width: `${words.length ? (idx / words.length) * 100 : 0}%`,
-                    background: 'linear-gradient(90deg, var(--p), #52d6b0)',
-                  }}
-                />
-              </div>
-              <span className="flex items-center gap-1 font-extrabold text-[var(--acc)] tabular">
-                <Icon name="star" />
-                {stars}
+      <div className="max-w-[680px] mx-auto h-full flex flex-col gap-2 p-2.5 sm:p-3.5">
+        {/* Top Header Row with Mushaf / Terjemah mode toggle in top-right corner */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={handleExit}
+              aria-label="Kembali"
+              className="grid place-items-center w-[40px] h-[40px] shrink-0 rounded-xl bg-[var(--card)] border border-[var(--line)] text-[1.05rem] shadow-xs"
+            >
+              <Icon name="back" />
+            </button>
+            <div className="min-w-0">
+              <b className="block text-[0.95rem] sm:text-[1rem] font-extrabold leading-tight truncate">
+                {modeTitle}
+              </b>
+              <span className="block text-[0.72rem] text-[var(--mut)] truncate tabular">
+                {sName(currentPageSurah)} · Hal. {pg} · Juz {juz}
               </span>
-              <button
-                type="button"
-                onClick={handleRestart}
-                aria-label="Ulangi halaman"
-                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)] text-[1.1rem]"
-              >
-                <Icon name="refresh" />
-              </button>
-            </>
-          ) : (
-            <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <b className="block text-[0.95rem] font-extrabold truncate">
-                  {isMemorizeMode ? 'Menghafal' : 'Baca dan Dengar'}
-                </b>
-                <span className="block text-[0.74rem] text-[var(--mut)] truncate tabular">
-                  {sName(rangeStart.s)} {rangeStart.s}:{rangeStart.a} – {sName(rangeEnd.s)}{' '}
-                  {rangeEnd.s}:{rangeEnd.a}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {isMemorizeMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMaskMemorize((m) => !m);
-                      setRevealedAyahKey(null);
-                    }}
-                    className={`tool-btn min-h-[38px] px-2.5 text-[0.76rem] ${
-                      maskMemorize ? 'bg-[var(--soft)] border-[var(--p)]' : ''
-                    }`}
-                  >
-                    <Icon name={maskMemorize ? 'eyeoff' : 'eye'} className="text-[var(--p2)]" />
-                    {maskMemorize ? 'Tampil' : 'Samarkan'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="tool-btn min-h-[38px] px-2.5 text-[0.76rem] border-[var(--p)]"
-                  aria-label="Buka pengaturan pemutaran"
-                >
-                  <Icon name="sliders" className="text-[var(--p2)]" />
-                  Atur
-                </button>
-              </div>
             </div>
-          )}
+          </div>
+
+          {/* Pojok Kanan Atas: Tombol peralihan mode Mushaf Biasa <-> Terjemah & Tafsir */}
+          <div
+            className="inline-flex items-center p-0.5 rounded-xl bg-[var(--soft)] border border-[var(--line)] shrink-0"
+            role="tablist"
+            aria-label="Pilih tampilan mushaf atau terjemahan"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'mushaf'}
+              onClick={() => setViewMode('mushaf')}
+              className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-[10px] text-[0.76rem] font-extrabold whitespace-nowrap transition-colors ${
+                viewMode === 'mushaf'
+                  ? 'bg-[var(--deep)] text-white shadow-xs'
+                  : 'text-[var(--mut)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <Icon name="quran" />
+              Mushaf
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'translation'}
+              onClick={() => setViewMode('translation')}
+              className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-[10px] text-[0.76rem] font-extrabold whitespace-nowrap transition-colors ${
+                viewMode === 'translation'
+                  ? 'bg-[var(--deep)] text-white shadow-xs'
+                  : 'text-[var(--mut)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <Icon name="translate" />
+              Terjemah
+            </button>
+          </div>
         </div>
 
-        {/* Mushaf Paper Container with Swipe Support */}
+        {/* Contextual Sub-Bar (Test progress OR Memorize/Audio controls) */}
+        {showPuzzleUI ? (
+          <div className="flex items-center gap-2 text-[0.9rem]">
+            <div className="flex gap-0.5 shrink-0" aria-label={`${hearts} dari 5 nyawa`}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <span
+                  key={i}
+                  className={`grid text-[1.05rem] ${
+                    i < hearts ? 'text-[var(--pink)]' : 'text-[var(--line)]'
+                  }`}
+                >
+                  <Icon name="heart" />
+                </span>
+              ))}
+            </div>
+            <div className="flex-1 h-2.5 bg-[var(--line)] rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full transition-[width] duration-300"
+                style={{
+                  width: `${words.length ? (idx / words.length) * 100 : 0}%`,
+                  background: 'linear-gradient(90deg, #10b981, #2f95ff, #ffb72b)',
+                }}
+              />
+            </div>
+            <span className="flex items-center gap-1 font-extrabold text-[var(--acc)] tabular shrink-0">
+              <Icon name="star" />
+              {stars}
+            </span>
+            <button
+              type="button"
+              onClick={handleRestart}
+              aria-label="Ulangi halaman"
+              className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-xl bg-[var(--card)] border border-[var(--line)] text-[1rem]"
+            >
+              <Icon name="refresh" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 text-[0.8rem]">
+            <span className="text-[var(--mut)] font-semibold truncate tabular">
+              Rentang: {sName(rangeStart.s)} {rangeStart.s}:{rangeStart.a} – {sName(rangeEnd.s)}{' '}
+              {rangeEnd.s}:{rangeEnd.a}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isMemorizeMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMaskMemorize((m) => !m);
+                    setRevealedAyahKey(null);
+                  }}
+                  className={`tool-btn min-h-[34px] px-2.5 text-[0.74rem] ${
+                    maskMemorize ? 'bg-[var(--soft)] border-[var(--p)]' : ''
+                  }`}
+                >
+                  <Icon name={maskMemorize ? 'eyeoff' : 'eye'} className="text-[var(--p2)]" />
+                  {maskMemorize ? 'Tampil' : 'Samarkan'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="tool-btn min-h-[34px] px-2.5 text-[0.74rem] border-[var(--p)]"
+                aria-label="Buka pengaturan pemutaran"
+              >
+                <Icon name="sliders" className="text-[var(--p2)]" />
+                Atur
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Mushaf / Terjemah Scroll Container with Swipe Support */}
         <div
+          ref={scrollContainerRef}
           className="mushaf-scroll"
           onTouchStart={(e) => {
             const t = e.touches[0];
@@ -765,7 +823,10 @@ export function GameView({
             }
           }}
         >
-          <div className="flex items-center justify-between bg-[var(--deep)] text-white rounded-xl px-2 py-1.5 font-bold mb-2.5 text-[0.88rem]">
+          <div
+            className="flex items-center justify-between text-white rounded-2xl px-2 py-1.5 font-bold mb-2.5 text-[0.86rem] shadow-xs"
+            style={{ background: 'linear-gradient(90deg, #0b8f68 0%, #19a7ce 100%)' }}
+          >
             <button
               type="button"
               disabled={pg >= 604}
@@ -776,7 +837,7 @@ export function GameView({
               <Icon name="back" />
             </button>
             <span className="tabular">
-              Halaman {pg}, Juz {juz}
+              Halaman {pg} · Juz {juz}
             </span>
             <button
               type="button"
@@ -789,107 +850,131 @@ export function GameView({
             </button>
           </div>
 
-          <div
-            key={`${pg}-${slideTick}`}
-            ref={textRef}
-            className={`mushaf-text ${slideDir > 0 ? 'inL' : slideDir < 0 ? 'inR' : ''}`}
-          >
-            {rows.map((r, rIdx) => {
-              if (r.k === 'hd') {
-                return (
-                  <div key={`hd-${rIdx}`} className="bn">
-                    سورة {AR[r.s - 1]}
-                  </div>
-                );
-              }
-              if (r.k === 'bs') {
-                return (
-                  <div key={`bs-${rIdx}`} className="bs">
-                    {BSM}
-                  </div>
-                );
-              }
-              return r.ln.map((lineTokens, lIdx) => (
-                <div key={`ln-${rIdx}-${lIdx}`} className="ln">
-                  {lineTokens.map((tok, tIdx) => {
-                    const wordInfo = words[tok.w];
-                    const ayahKey = `${wordInfo.s}:${wordInfo.a}`;
-                    const isHighlighted = readMode && wordInfo.s === aS && wordInfo.a === aA;
-                    const isBlurredMem =
-                      isMemorizeMode &&
-                      maskMemorize &&
-                      revealedAyahKey !== ayahKey &&
-                      !(aPl && isHighlighted);
+          {viewMode === 'mushaf' ? (
+            <div
+              key={`${pg}-${slideTick}`}
+              ref={textRef}
+              className={`mushaf-text ${slideDir > 0 ? 'inL' : slideDir < 0 ? 'inR' : ''}`}
+            >
+              {rows.map((r, rIdx) => {
+                if (r.k === 'hd') {
+                  return (
+                    <div key={`hd-${rIdx}`} className="bn">
+                      سورة {AR[r.s - 1]}
+                    </div>
+                  );
+                }
+                if (r.k === 'bs') {
+                  return (
+                    <div key={`bs-${rIdx}`} className="bs">
+                      {BSM}
+                    </div>
+                  );
+                }
+                return r.ln.map((lineTokens, lIdx) => (
+                  <div key={`ln-${rIdx}-${lIdx}`} className="ln">
+                    {lineTokens.map((tok, tIdx) => {
+                      const wordInfo = words[tok.w];
+                      const ayahKey = `${wordInfo.s}:${wordInfo.a}`;
+                      const isHighlighted = readMode && wordInfo.s === aS && wordInfo.a === aA;
+                      const isBlurredMem =
+                        isMemorizeMode &&
+                        maskMemorize &&
+                        revealedAyahKey !== ayahKey &&
+                        !(aPl && isHighlighted);
 
-                    if (tok.m != null) {
-                      const showNum = readMode || tok.w < idx;
+                      if (tok.m != null) {
+                        const showNum = readMode || tok.w < idx;
+                        return (
+                          <span
+                            key={`m-${tok.w}-${tIdx}`}
+                            data-s={wordInfo.s}
+                            data-a={wordInfo.a}
+                            onClick={
+                              readMode
+                                ? () => {
+                                    setCurAyahRep(1);
+                                    playAt(wordInfo.s, wordInfo.a, true);
+                                  }
+                                : undefined
+                            }
+                            className={`n ${isHighlighted ? 'hl' : ''} ${
+                              readMode ? 'cursor-pointer' : ''
+                            }`}
+                          >
+                            {showNum ? ar(tok.m) : ''}
+                          </span>
+                        );
+                      }
+
+                      const visible = readMode || tok.w < idx;
+                      const justSolved = !readMode && tok.w === idx - 1;
+                      const isCurrent = !readMode && tok.w === idx;
+                      const isPeeking = !readMode && isPeekingWord(tok.w);
+
                       return (
                         <span
-                          key={`m-${tok.w}-${tIdx}`}
+                          key={`w-${tok.w}`}
                           data-s={wordInfo.s}
                           data-a={wordInfo.a}
                           onClick={
                             readMode
                               ? () => {
+                                  if (isMemorizeMode && maskMemorize) {
+                                    setRevealedAyahKey((prev) =>
+                                      prev === ayahKey ? null : ayahKey,
+                                    );
+                                    return;
+                                  }
                                   setCurAyahRep(1);
                                   playAt(wordInfo.s, wordInfo.a, true);
                                 }
                               : undefined
                           }
-                          className={`n ${isHighlighted ? 'hl' : ''} ${
+                          className={`w ${
+                            visible
+                              ? justSolved
+                                ? 'ok'
+                                : ''
+                              : `ph ${isCurrent ? 'cur' : ''} ${isPeeking ? 'pk' : ''}`
+                          } ${isHighlighted ? 'hl' : ''} ${isBlurredMem ? 'blur-mem' : ''} ${
                             readMode ? 'cursor-pointer' : ''
                           }`}
                         >
-                          {showNum ? ar(tok.m) : ''}
+                          {wordInfo.t}
                         </span>
                       );
-                    }
-
-                    const visible = readMode || tok.w < idx;
-                    const justSolved = !readMode && tok.w === idx - 1;
-                    const isCurrent = !readMode && tok.w === idx;
-                    const isPeeking = !readMode && isPeekingWord(tok.w);
-
-                    return (
-                      <span
-                        key={`w-${tok.w}`}
-                        data-s={wordInfo.s}
-                        data-a={wordInfo.a}
-                        onClick={
-                          readMode
-                            ? () => {
-                                if (isMemorizeMode && maskMemorize) {
-                                  setRevealedAyahKey((prev) => (prev === ayahKey ? null : ayahKey));
-                                  return;
-                                }
-                                setCurAyahRep(1);
-                                playAt(wordInfo.s, wordInfo.a, true);
-                              }
-                            : undefined
-                        }
-                        className={`w ${
-                          visible
-                            ? justSolved
-                              ? 'ok'
-                              : ''
-                            : `ph ${isCurrent ? 'cur' : ''} ${isPeeking ? 'pk' : ''}`
-                        } ${isHighlighted ? 'hl' : ''} ${isBlurredMem ? 'blur-mem' : ''} ${
-                          readMode ? 'cursor-pointer' : ''
-                        }`}
-                      >
-                        {wordInfo.t}
-                      </span>
-                    );
-                  })}
-                </div>
-              ));
-            })}
-            <div className="pn">{ar(pg)}</div>
-          </div>
+                    })}
+                  </div>
+                ));
+              })}
+              <div className="pn">{ar(pg)}</div>
+            </div>
+          ) : (
+            <MushafTranslationPane
+              page={pg}
+              activeAudioSurah={aS}
+              activeAudioAyah={aA}
+              isAudioPlaying={aPl}
+              isMemorizeMasked={isMemorizeMode && maskMemorize}
+              revealedAyahKey={revealedAyahKey}
+              onTogglePeekAyah={(ayahKey) =>
+                setRevealedAyahKey((prev) => (prev === ayahKey ? null : ayahKey))
+              }
+              onPlayAyah={(s, a) => {
+                if (aS === s && aA === a && aPl) {
+                  stopAudio();
+                } else {
+                  setCurAyahRep(1);
+                  playAt(s, a, true);
+                }
+              }}
+            />
+          )}
         </div>
 
         {/* Bottom Interactive Deck */}
-        {!readMode ? (
+        {showPuzzleUI ? (
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-2.5 sm:p-3 shadow-[var(--sh)]">
             <div className="flex justify-between items-center flex-wrap gap-1.5 font-bold text-[0.82rem] mb-2">
               <span>Ketuk kata berikutnya</span>
@@ -968,10 +1053,10 @@ export function GameView({
           </div>
         ) : (
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-2.5 sm:p-3 shadow-[var(--sh)]">
-            <div className="flex justify-between items-center gap-2 font-bold text-[0.82rem] mb-2">
-              <span className="truncate tabular">
+            <div className="flex justify-between items-center gap-2 font-bold text-[0.8rem] mb-2">
+              <span className="truncate tabular text-[var(--mut)]">
                 {aS
-                  ? `Ayat ${aA}, ${sName(aS)} • Ulang ${curAyahRep}/${repAyahText} • Putaran ${curRangeRep}/${repRangeText}`
+                  ? `Ayat ${aA}, ${sName(aS)} · Ulang ${curAyahRep}/${repAyahText} · Putaran ${curRangeRep}/${repRangeText}`
                   : isMemorizeMode && maskMemorize
                     ? 'Ketuk kata untuk intip, atau tekan Putar'
                     : 'Ketuk kata atau tekan Putar untuk mulai'}
@@ -979,10 +1064,10 @@ export function GameView({
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--soft)] border border-[var(--p)] px-2 py-0.5 text-[0.74rem] font-extrabold text-[var(--p2)] shrink-0 tabular"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--soft)] border border-[var(--p)]/40 px-2.5 py-1 text-[0.74rem] font-extrabold text-[var(--p2)] shrink-0 tabular"
               >
                 <Icon name="sliders" />
-                {speedText} • {repAyahText}
+                {speedText} · {repAyahText}
               </button>
             </div>
 
@@ -991,7 +1076,7 @@ export function GameView({
                 type="button"
                 onClick={() => stepAudio(-1)}
                 aria-label="Ayat sebelumnya"
-                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)]"
+                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--bg)] border border-[var(--line)] hover:border-[var(--p)]"
               >
                 <Icon name="back" />
               </button>
@@ -1007,7 +1092,7 @@ export function GameView({
                 type="button"
                 onClick={() => stepAudio(1)}
                 aria-label="Ayat berikutnya"
-                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)]"
+                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--bg)] border border-[var(--line)] hover:border-[var(--p)]"
               >
                 <Icon name="back" className="-scale-x-100" />
               </button>

@@ -8,6 +8,19 @@ interface AwardsViewProps {
   log: DailyLog;
 }
 
+const BADGE_COLORS = [
+  '#10b981',
+  '#ff7a45',
+  '#2f95ff',
+  '#8b5cf6',
+  '#06b6d4',
+  '#f45372',
+  '#ffb72b',
+  '#0ea5e9',
+  '#22c55e',
+  '#f59e0b',
+];
+
 export function AwardsView({ st, profile, log }: AwardsViewProps) {
   const ctx = computeBadgeCtx(st, profile, log);
   const unlockedCount = BADGES.filter((b) => b.check(ctx)).length;
@@ -22,27 +35,41 @@ export function AwardsView({ st, profile, log }: AwardsViewProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-        {BADGES.map((b) => {
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        {BADGES.map((b, idx) => {
           const unlocked = b.check(ctx);
+          const color = BADGE_COLORS[idx % BADGE_COLORS.length];
           return (
             <div
               key={b.id}
               className={`q-card text-center py-4 px-3 flex flex-col items-center gap-1 ${
-                unlocked ? '' : 'opacity-75'
+                unlocked ? '' : 'opacity-70'
               }`}
+              style={
+                unlocked
+                  ? {
+                      borderColor: `color-mix(in srgb, ${color} 45%, var(--line))`,
+                      background: `linear-gradient(180deg, color-mix(in srgb, ${color} 10%, var(--card)) 0%, var(--card) 65%)`,
+                    }
+                  : undefined
+              }
             >
               <span
-                className={`grid place-items-center w-[58px] h-[58px] rounded-[18px] text-[1.7rem] mb-1.5 ${
-                  unlocked
-                    ? 'bg-[var(--deep)] text-[var(--acc)]'
-                    : 'bg-[var(--line)] text-[var(--mut)]'
+                className={`grid place-items-center w-[56px] h-[56px] rounded-2xl text-[1.6rem] mb-1.5 ${
+                  unlocked ? 'text-white shadow-sm' : 'bg-[var(--soft)] text-[var(--mut)]'
                 }`}
+                style={
+                  unlocked
+                    ? {
+                        background: `linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 72%, #132a3e))`,
+                      }
+                    : undefined
+                }
               >
                 <Icon name={unlocked ? b.icon : 'lock'} />
               </span>
-              <b className="text-[0.95rem]">{b.name}</b>
-              <span className="text-[0.76rem] text-[var(--mut)]">{b.desc}</span>
+              <b className="text-[0.92rem] leading-tight">{b.name}</b>
+              <span className="text-[0.74rem] text-[var(--mut)] leading-snug">{b.desc}</span>
             </div>
           );
         })}

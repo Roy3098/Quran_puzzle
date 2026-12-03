@@ -487,6 +487,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
+                  data-nav={item.id}
                   onClick={() => handleNavigate(item.id)}
                   className={`nav-btn ${active ? 'on' : ''}`}
                   aria-current={active ? 'page' : undefined}
@@ -519,7 +520,7 @@ export default function App() {
               <div className="min-w-0">
                 <b className="block truncate text-[0.95rem]">{profile.name}</b>
                 <small className="block text-[0.78rem] text-[var(--mut)] tabular">
-                  Level {lvl} {isVerifiedSignedIn ? '• Cloud' : '• Lokal'}
+                  Level {lvl} {isVerifiedSignedIn ? '· Cloud' : '· Lokal'}
                 </small>
               </div>
             </button>
@@ -527,26 +528,26 @@ export default function App() {
 
           <div>
             <header className="mobile-topbar">
-              <div className="brand-lockup">
+              <div className="brand-lockup min-w-0">
                 <img
                   src="/assets/aistudio/file_00000000ab5c8207baa6ab5aeafbf4b2_69861762.png"
                   alt="Logo Quran Puzzle"
-                  className="w-9 h-9 rounded-xl object-contain bg-[#fbf8ef] p-0.5 shrink-0 border border-[var(--line)]"
+                  className="w-8 h-8 rounded-xl object-contain bg-[#fbf8ef] p-0.5 shrink-0 border border-[var(--line)]"
                 />
-                <span>Quran Puzzle</span>
+                <span className="truncate text-[1rem]">Quran Puzzle</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {!isVerifiedSignedIn && (
                   <button
                     type="button"
                     onClick={() => setShowAuthModal(true)}
-                    className="inline-flex items-center gap-1 bg-[var(--p)] text-white rounded-xl px-3 py-1.5 text-[0.8rem] font-extrabold min-h-[38px]"
+                    className="inline-flex items-center gap-1 bg-gradient-to-b from-[#16c78d] to-[#0a966a] text-white rounded-xl px-3 py-1.5 text-[0.78rem] font-extrabold min-h-[36px] shadow-xs"
                   >
                     Masuk
                   </button>
                 )}
                 <span
-                  className="inline-flex items-center gap-1.5 bg-[var(--card)] border border-[var(--line)] rounded-xl px-2.5 py-1.5 text-[0.85rem] font-bold text-[#e2603f] tabular"
+                  className="inline-flex items-center gap-1 bg-[#fff4ed] dark:bg-[#2a1d19] border border-[#ffd8bf] dark:border-[#ff7a45]/30 rounded-xl px-2.5 py-1 text-[0.82rem] font-extrabold text-[#ea580c] dark:text-[#ff925c] tabular min-h-[36px]"
                   aria-label={`${streak} hari beruntun`}
                 >
                   <Icon name="flame" />
@@ -555,10 +556,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('profile', 'menu')}
-                  className="inline-flex items-center gap-1.5 bg-[var(--card)] border border-[var(--line)] rounded-xl pl-1.5 pr-3 py-1 text-[0.85rem] font-bold min-h-[38px]"
+                  className="inline-flex items-center gap-1.5 bg-[var(--card)] border border-[var(--line)] rounded-xl pl-1.5 pr-2.5 py-1 text-[0.82rem] font-bold min-h-[36px] shadow-xs active:scale-[0.97] transition-transform"
                 >
                   <Avatar avatar={profile.av} size="sm" />
-                  <span className="max-w-[96px] truncate">{profile.name}</span>
+                  <span className="max-w-[78px] truncate">{profile.name}</span>
                 </button>
               </div>
             </header>

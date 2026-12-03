@@ -1,3 +1,13 @@
+const BAR_PALETTE = [
+  '#10b981',
+  '#2f95ff',
+  '#ffb72b',
+  '#8b5cf6',
+  '#ff7a45',
+  '#14b8a6',
+  '#f45372',
+];
+
 export function BarChart({
   values,
   labels,
@@ -32,15 +42,16 @@ export function BarChart({
         const w = bw * 0.62;
         const x = i * bw + (bw - w) / 2;
         const lab = labels[i];
+        const fill = BAR_PALETTE[i % BAR_PALETTE.length];
         return (
           <g key={i}>
             <rect
               x={x}
               y={H - bh}
               width={w}
-              height={Math.max(bh, 3)}
-              rx={Math.min(8, w / 2)}
-              className="bar"
+              height={Math.max(bh, 4)}
+              rx={Math.min(10, w / 2)}
+              style={{ fill: v > 0 ? fill : 'var(--line)' }}
             />
             {n <= 7 && v > 0 && (
               <text x={x + w / 2} y={H - bh - 6} className="val">
@@ -92,7 +103,7 @@ export function LineChart({
         <>
           <polyline className="lnp" points={pts.map((p) => p.join(',')).join(' ')} />
           {pts.map((p, idx) => (
-            <circle key={idx} cx={p[0]} cy={p[1]} r="4.5" className="dot" />
+            <circle key={idx} cx={p[0]} cy={p[1]} r="5" className="dot" />
           ))}
         </>
       ) : (
@@ -123,13 +134,20 @@ export function ProgressRing({
   const clamped = Math.max(0, Math.min(1, progress));
   return (
     <svg viewBox="0 0 120 120" className="w-[120px] h-[120px] shrink-0" aria-hidden="true">
+      <defs>
+        <linearGradient id="qp-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#10b981" />
+          <stop offset="60%" stopColor="#2f95ff" />
+          <stop offset="100%" stopColor="#ffb72b" />
+        </linearGradient>
+      </defs>
       <circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" strokeWidth="12" />
       <circle
         cx="60"
         cy="60"
         r="50"
         fill="none"
-        stroke="var(--p)"
+        stroke="url(#qp-ring-grad)"
         strokeWidth="12"
         strokeLinecap="round"
         strokeDasharray={`${(314.16 * clamped).toFixed(1)} 314.16`}

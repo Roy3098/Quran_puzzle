@@ -11,14 +11,14 @@ import { JP, rng } from './quran';
 export const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as const;
 
 export const AVS: [AvatarId, string][] = [
-  ['crescent', '#0e9f7e'],
-  ['star8', '#d99a2b'],
-  ['mosque', '#2f6fd1'],
-  ['book', '#7a54c9'],
-  ['sprout', '#3aa35c'],
-  ['flame', '#e2603f'],
-  ['trophy', '#b9801a'],
-  ['target', '#d1456b'],
+  ['crescent', '#10b981'],
+  ['star8', '#ffb72b'],
+  ['mosque', '#2f95ff'],
+  ['book', '#8b5cf6'],
+  ['sprout', '#22c55e'],
+  ['flame', '#ff7a45'],
+  ['trophy', '#f59e0b'],
+  ['target', '#f45372'],
 ];
 
 export const DEF_PROFILE: Profile = {

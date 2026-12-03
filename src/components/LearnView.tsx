@@ -57,13 +57,18 @@ export function LearnView({
   const jumpIcon =
     learnMode === 'test' ? 'play' : learnMode === 'read' ? 'quran' : 'refresh';
 
+  const modeHint =
+    learnMode === 'test'
+      ? 'Susun ayat kata demi kata untuk menguji kekuatan hafalan Anda.'
+      : learnMode === 'read'
+        ? 'Baca mushaf atau terjemah disertai lantunan audio ayat pilihan.'
+        : 'Putar ayat berulang otomatis dengan opsi samarkan ayat untuk menghafal.';
+
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4">
       <div>
-        <h2 className="text-[1.38rem] sm:text-[1.5rem] font-extrabold">My Quran</h2>
-        <p className="text-[0.84rem] sm:text-[0.88rem] text-[var(--mut)] mt-0.5">
-          Pilih mode, lalu buka lewat daftar juz, surat, atau halaman mushaf.
-        </p>
+        <h2 className="text-[1.42rem] sm:text-[1.55rem] font-extrabold">My Quran</h2>
+        <p className="text-[0.84rem] sm:text-[0.88rem] text-[var(--mut)] mt-0.5">{modeHint}</p>
       </div>
 
       {/* Pilihan mode di My Quran: Tes hafalan | Baca dan dengar | Menghafal */}
@@ -72,30 +77,32 @@ export function LearnView({
           type="button"
           role="tab"
           aria-selected={learnMode === 'test'}
-          className={`q-tab text-[0.72rem] sm:text-[0.88rem] ${learnMode === 'test' ? 'on' : ''}`}
+          className={`q-tab text-[0.74rem] sm:text-[0.86rem] ${learnMode === 'test' ? 'on' : ''}`}
           onClick={() => onChangeLearnMode('test')}
         >
-          <Icon name="target" className="hidden min-[400px]:inline-block" />
+          <Icon name="target" className="hidden min-[400px]:inline-block text-[var(--p)]" />
           Tes hafalan
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={learnMode === 'read'}
-          className={`q-tab text-[0.72rem] sm:text-[0.88rem] ${learnMode === 'read' ? 'on' : ''}`}
+          className={`q-tab text-[0.74rem] sm:text-[0.86rem] ${learnMode === 'read' ? 'on' : ''}`}
           onClick={() => onChangeLearnMode('read')}
         >
-          <Icon name="headset" className="hidden min-[400px]:inline-block" />
-          Baca dan dengar
+          <Icon name="headset" className="hidden min-[400px]:inline-block text-[var(--sky)]" />
+          Baca &amp; dengar
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={learnMode === 'memorize'}
-          className={`q-tab text-[0.72rem] sm:text-[0.88rem] ${learnMode === 'memorize' ? 'on' : ''}`}
+          className={`q-tab text-[0.74rem] sm:text-[0.86rem] ${
+            learnMode === 'memorize' ? 'on' : ''
+          }`}
           onClick={() => onChangeLearnMode('memorize')}
         >
-          <Icon name="refresh" className="hidden min-[400px]:inline-block" />
+          <Icon name="refresh" className="hidden min-[400px]:inline-block text-[var(--grape)]" />
           Menghafal
         </button>
       </div>
@@ -132,7 +139,7 @@ export function LearnView({
           className={`q-tab ${mode === 'juz' ? 'on' : ''}`}
           onClick={() => onChangeMode('juz')}
         >
-          <Icon name="grid" />
+          <Icon name="grid" className="text-[var(--sky)]" />
           Juz
         </button>
         <button
@@ -142,7 +149,7 @@ export function LearnView({
           className={`q-tab ${mode === 'surah' ? 'on' : ''}`}
           onClick={() => onChangeMode('surah')}
         >
-          <Icon name="list" />
+          <Icon name="list" className="text-[var(--p)]" />
           Surat
         </button>
         <button
@@ -152,7 +159,7 @@ export function LearnView({
           className={`q-tab ${mode === 'page' ? 'on' : ''}`}
           onClick={() => onChangeMode('page')}
         >
-          <Icon name="book" />
+          <Icon name="book" className="text-[var(--acc)]" />
           Halaman
         </button>
       </div>
@@ -177,7 +184,7 @@ export function LearnView({
                     pages: ps,
                   })
                 }
-                className={`flex items-center gap-3 text-left w-full border rounded-2xl px-3.5 py-3 min-h-[64px] transition-colors ${
+                className={`flex items-center gap-3 text-left w-full border rounded-[20px] px-3.5 py-3 min-h-[64px] shadow-[var(--sh)] active:scale-[0.99] transition-all ${
                   isOk
                     ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
                     : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]'
@@ -221,7 +228,7 @@ export function LearnView({
                 key={s}
                 type="button"
                 onClick={() => onPlayPage(a, learnMode, 'quran')}
-                className={`flex items-center gap-3 text-left w-full border rounded-2xl px-3.5 py-3 min-h-[60px] transition-colors ${
+                className={`flex items-center gap-3 text-left w-full border rounded-[20px] px-3.5 py-3 min-h-[62px] shadow-[var(--sh)] active:scale-[0.99] transition-all ${
                   isOk
                     ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
                     : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]'
@@ -233,7 +240,7 @@ export function LearnView({
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <b className="text-[0.95rem]">{sName(s)}</b>
                   <small className="text-[var(--mut)] text-[0.76rem] truncate tabular">
-                    {ayahs.length} ayat • Mulai hal. {a}
+                    {ayahs.length} ayat · Mulai hal. {a}
                   </small>
                 </span>
                 <span
@@ -304,7 +311,7 @@ export function LearnView({
                     {d}/{ps.length} halaman
                   </span>
                 </div>
-                <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(82px,1fr))]">
+                <div className="grid gap-2 grid-cols-3 min-[430px]:grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(86px,1fr))]">
                   {ps.map((p) => {
                     const ss = PSU[p];
                     const isDone = Boolean(st[p]);
@@ -313,19 +320,19 @@ export function LearnView({
                         key={p}
                         type="button"
                         onClick={() => onPlayPage(p, learnMode, 'quran')}
-                        className={`relative border rounded-[14px] py-2.5 px-1.5 text-center min-h-[58px] transition-colors ${
+                        className={`relative border rounded-2xl py-2.5 px-2 text-center min-h-[60px] shadow-[var(--sh)] active:scale-[0.98] transition-all ${
                           isDone
                             ? 'bg-[var(--soft)] border-[var(--p)]'
                             : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--p)]'
                         }`}
                       >
                         <b className="block font-[var(--hd)] text-[1.1rem] tabular">{p}</b>
-                        <small className="block text-[0.66rem] text-[var(--mut)] truncate">
+                        <small className="block text-[0.68rem] text-[var(--mut)] truncate">
                           {sName(ss[0])}
                           {ss.length > 1 ? ` +${ss.length - 1}` : ''}
                         </small>
                         {isDone && (
-                          <span className="absolute top-1 right-1 grid place-items-center w-4 h-4 rounded-full bg-[var(--p)] text-white text-[0.65rem]">
+                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-[var(--p)] text-white text-[0.65rem]">
                             <Icon name="check" className="[stroke-width:3]" />
                           </span>
                         )}

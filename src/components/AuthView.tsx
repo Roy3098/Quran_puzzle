@@ -224,7 +224,7 @@ export function AuthView({
       <div className="min-h-dvh flex items-center justify-center p-4 bg-[var(--bg)]">
         <div className="max-w-md w-full flex flex-col gap-4">
           <div className="q-hero flex-col text-center gap-2 py-7">
-            <span className="grid place-items-center w-14 h-14 rounded-2xl bg-white/15 text-[var(--acc)] text-[1.7rem]">
+            <span className="grid place-items-center w-14 h-14 rounded-2xl bg-white/20 text-[#ffd447] text-[1.7rem]">
               <Icon name="mail" />
             </span>
             <h1 className="text-[1.5rem] font-extrabold">Verifikasi Email Anda</h1>
@@ -287,20 +287,30 @@ export function AuthView({
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center p-4 bg-[var(--bg)]">
+    <div className="min-h-dvh flex items-center justify-center p-4">
       <div className="max-w-md w-full flex flex-col gap-4 my-4">
         <div className="q-hero">
-          <img
-            src="/assets/aistudio/file_00000000ab5c8207baa6ab5aeafbf4b2_69861762.png"
-            alt="Logo Quran Puzzle"
-            className="w-20 h-20 rounded-2xl object-contain bg-[#fbf8ef] p-1 shrink-0 shadow-md"
-          />
+          <div className="flex items-center gap-3.5 sm:contents">
+            <img
+              src="/assets/aistudio/file_00000000ab5c8207baa6ab5aeafbf4b2_69861762.png"
+              alt="Logo Quran Puzzle"
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-contain bg-[#fbf8ef] p-1 shrink-0 shadow-md"
+            />
+            <div className="min-w-0 sm:hidden">
+              <h1 className="text-[1.42rem] font-extrabold leading-tight">Quran Puzzle</h1>
+              <p className="text-[0.8rem] font-bold text-[var(--acc)] mt-0.5">
+                Piece by Piece, Verse by Verse.
+              </p>
+            </div>
+          </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-[1.55rem] font-extrabold leading-tight">Quran Puzzle</h1>
-            <p className="text-[0.82rem] font-bold text-[var(--acc)] mt-0.5 mb-1">
+            <h1 className="hidden sm:block text-[1.55rem] font-extrabold leading-tight">
+              Quran Puzzle
+            </h1>
+            <p className="hidden sm:block text-[0.82rem] font-bold text-[var(--acc)] mt-0.5 mb-1">
               Piece by Piece, Verse by Verse.
             </p>
-            <p className="text-[0.86rem] opacity-90 m-0">
+            <p className="text-[0.84rem] sm:text-[0.86rem] opacity-90 m-0 leading-relaxed">
               Simpan progres hafalan mushaf, proyek target, dan statistik per akun Anda.
             </p>
           </div>

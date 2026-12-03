@@ -21,7 +21,7 @@ export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsVie
           type="button"
           onClick={onBack}
           aria-label="Kembali"
-          className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded-[14px] border-2 border-[var(--line)] bg-[var(--card)]"
+          className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl border border-[var(--line)] bg-[var(--card)] shadow-[var(--sh)] hover:border-[var(--p)]"
         >
           <Icon name="back" />
         </button>
@@ -29,7 +29,7 @@ export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsVie
           <h2 className="text-[1.4rem] sm:text-[1.45rem] font-extrabold leading-tight">
             {ctx.title}
           </h2>
-          <p className="text-[0.85rem] text-[var(--mut)]">{ctx.sub}</p>
+          <p className="text-[0.84rem] text-[var(--mut)]">{ctx.sub}</p>
         </div>
       </div>
 
@@ -48,7 +48,7 @@ export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsVie
                 key={s}
                 type="button"
                 onClick={() => onPlayPage(first, learnMode, 'levels')}
-                className={`flex items-center gap-3 text-left w-full border rounded-2xl px-3.5 py-3 min-h-[62px] transition-colors ${
+                className={`flex items-center gap-3 text-left w-full border rounded-[20px] px-3.5 py-3 min-h-[62px] shadow-[var(--sh)] active:scale-[0.99] transition-all ${
                   isOk
                     ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
                     : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]'
@@ -60,7 +60,7 @@ export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsVie
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <b className="text-[0.95rem]">{sName(s)}</b>
                   <small className="text-[var(--mut)] text-[0.76rem] truncate tabular">
-                    {Q[s - 1][1].length} ayat • Mulai hal. {first}
+                    {Q[s - 1][1].length} ayat · Mulai hal. {first}
                   </small>
                 </span>
                 <span

@@ -229,35 +229,35 @@ export function ProfileView({
       label: 'Pengaturan',
       desc: 'Nama, avatar, target harian, tema, huruf Arab & syaikh murottal',
       icon: 'user',
-      accent: '#0b7a5e',
+      accent: '#10b981',
     },
     {
       id: 'projects',
       label: 'Proyek Hafalan',
       desc: `${projects.length} proyek target hafalan pribadi`,
       icon: 'book',
-      accent: '#d97b1e',
+      accent: '#ff7a45',
     },
     {
       id: 'stats',
       label: 'Statistik',
       desc: `${pd}/604 halaman selesai • ${xp.toLocaleString('id-ID')} bintang`,
       icon: 'chart',
-      accent: '#2f6fd1',
+      accent: '#2f95ff',
     },
     {
       id: 'awards',
       label: 'Pencapaian',
       desc: `${unlockedBadges} dari ${BADGES.length} lencana terbuka`,
       icon: 'award',
-      accent: '#f2b627',
+      accent: '#ffb72b',
     },
     {
       id: 'directory',
       label: 'Daftar Pengguna',
       desc: `${directoryUsers.length} pengguna publik terdaftar`,
       icon: 'users',
-      accent: '#085945',
+      accent: '#8b5cf6',
     },
   ];
 
@@ -270,7 +270,7 @@ export function ProfileView({
             type="button"
             onClick={() => onChangeSection('menu')}
             aria-label="Kembali ke menu Profil"
-            className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded-[14px] border-2 border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]"
+            className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl border border-[var(--line)] bg-[var(--card)] shadow-[var(--sh)] hover:border-[var(--p)]"
           >
             <Icon name="back" />
           </button>
@@ -432,7 +432,7 @@ export function ProfileView({
         {/* Sub-halaman: Proyek Hafalan */}
         {activeSection === 'projects' && (
           <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <p className="text-[0.88rem] text-[var(--mut)]">
                 Rencana hafalan pribadi yang tersimpan di akun Anda.
               </p>
@@ -697,44 +697,64 @@ export function ProfileView({
 
       {/* Ringkasan Akun Terhubung */}
       <div className="q-card flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar avatar={profile.av} />
             <div className="min-w-0">
               <b className="block truncate text-[1rem]">
                 {user ? profile.name : 'Mode Tamu (Lokal)'}
               </b>
-              <span className="block truncate text-[0.84rem] text-[var(--mut)]">
+              <span className="block truncate text-[0.82rem] text-[var(--mut)]">
                 {user
-                  ? `${user.email || 'Akun Terhubung'} • Tersinkron ke database`
+                  ? `${user.email || 'Akun Terhubung'} · Tersinkron ke database`
                   : 'Progres hanya tersimpan di browser ini'}
               </span>
             </div>
           </div>
 
           {user ? (
-            <button type="button" onClick={onSignOut} className="q-btn ghost shrink-0">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="q-btn ghost w-full sm:w-auto shrink-0"
+            >
               <Icon name="logout" />
               Keluar
             </button>
           ) : (
-            <button type="button" onClick={onOpenAuth} className="q-btn shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="q-btn w-full sm:w-auto shrink-0"
+            >
               Masuk / Daftar
             </button>
           )}
         </div>
 
         {user && (
-          <div className="pt-2 border-t border-[var(--line)] flex flex-col gap-3">
-            <label className="flex items-center justify-between gap-3 cursor-pointer text-[0.88rem] font-bold">
-              <span>Tampilkan profil saya di Daftar Pengguna & Peringkat</span>
-              <input
-                type="checkbox"
-                checked={profile.isPublic}
-                onChange={(e) => onUpdateProfile({ isPublic: e.target.checked })}
-                className="w-5 h-5 accent-[var(--p)]"
-              />
-            </label>
+          <div className="pt-3 border-t border-[var(--line)] flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[0.86rem] font-bold leading-snug">
+                Tampilkan profil di Daftar Pengguna &amp; Peringkat
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={profile.isPublic}
+                aria-label="Tampilkan profil saya di Daftar Pengguna dan Peringkat"
+                onClick={() => onUpdateProfile({ isPublic: !profile.isPublic })}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  profile.isPublic ? 'bg-[var(--p)]' : 'bg-[var(--line)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
+                    profile.isPublic ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
 
             {hasPasswordProvider && (
               <div>
@@ -787,20 +807,19 @@ export function ProfileView({
               onChangeSection(item.id);
               window.scrollTo(0, 0);
             }}
-            className="q-card w-full text-left flex items-center gap-3.5 py-3.5 px-4 hover:border-[var(--p)] transition-colors"
+            className="q-card w-full text-left flex items-center gap-3.5 py-3.5 px-4 hover:border-[var(--p)] active:scale-[0.99] transition-all"
           >
             <span
-              className="grid place-items-center w-11 h-11 rounded-2xl text-[1.25rem] shrink-0"
+              className="grid place-items-center w-11 h-11 rounded-2xl text-[1.25rem] shrink-0 text-white shadow-xs"
               style={{
-                color: item.accent,
-                backgroundColor: `color-mix(in srgb, ${item.accent} 16%, transparent)`,
+                background: `linear-gradient(135deg, ${item.accent}, color-mix(in srgb, ${item.accent} 70%, #132a3e))`,
               }}
             >
               <Icon name={item.icon} />
             </span>
             <span className="flex-1 min-w-0">
-              <b className="block text-[0.98rem] font-extrabold">{item.label}</b>
-              <span className="block text-[0.8rem] text-[var(--mut)] truncate mt-0.5">
+              <b className="block text-[0.96rem] font-extrabold">{item.label}</b>
+              <span className="block text-[0.79rem] text-[var(--mut)] truncate mt-0.5">
                 {item.desc}
               </span>
             </span>

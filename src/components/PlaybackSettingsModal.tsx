@@ -160,7 +160,7 @@ export function PlaybackSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center sm:p-4"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="playback-settings-title"
@@ -169,9 +169,10 @@ export function PlaybackSettingsModal({
       }}
     >
       <div className="bg-[var(--card)] text-[var(--ink)] w-full sm:max-w-[460px] max-h-[92dvh] rounded-t-[28px] sm:rounded-[28px] flex flex-col shadow-2xl border border-[var(--line)] overflow-hidden">
+        <div className="w-10 h-1 rounded-full bg-[var(--line)] mx-auto mt-2.5 sm:hidden shrink-0" aria-hidden="true" />
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-2.5 border-b border-[var(--line)] shrink-0">
-          <h3 id="playback-settings-title" className="text-[1.18rem] font-extrabold">
+        <div className="flex items-center justify-between px-5 pt-3.5 sm:pt-4 pb-2.5 border-b border-[var(--line)] shrink-0">
+          <h3 id="playback-settings-title" className="text-[1.12rem] sm:text-[1.18rem] font-extrabold">
             Pengaturan Pemutaran
           </h3>
           <button
@@ -414,7 +415,7 @@ export function PlaybackSettingsModal({
           <button
             type="button"
             onClick={handleSubmitPlay}
-            className="w-full min-h-[50px] rounded-full bg-[var(--deep)] text-white font-extrabold text-[1rem] inline-flex items-center justify-center gap-2.5 shadow-md active:scale-[0.99] transition-transform"
+            className="w-full min-h-[50px] rounded-full bg-gradient-to-b from-[var(--p)] to-[var(--deep)] text-white font-extrabold text-[1rem] inline-flex items-center justify-center gap-2.5 shadow-md active:scale-[0.98] transition-transform"
           >
             <Icon name="play" />
             Putar Audio

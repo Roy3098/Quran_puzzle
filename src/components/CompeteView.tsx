@@ -121,19 +121,26 @@ export function CompeteView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="q-hero">
-        <span className="grid place-items-center w-14 h-14 rounded-2xl bg-white/15 text-[var(--acc)] text-[1.7rem] shrink-0">
-          <Icon name="trophy" />
-        </span>
+      <div className="q-hero sun">
+        <div className="flex items-center gap-3 sm:contents">
+          <span className="grid place-items-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 text-[#fff3b0] text-[1.5rem] sm:text-[1.75rem] shrink-0">
+            <Icon name="trophy" />
+          </span>
+          <h2 className="text-[1.32rem] sm:hidden font-extrabold leading-tight">
+            Kompetisi &amp; Teman
+          </h2>
+        </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[1.45rem] font-extrabold leading-tight">Kompetisi & Teman</h2>
-          <p className="text-[0.88rem] opacity-90 mt-0.5 mb-1">
+          <h2 className="hidden sm:block text-[1.45rem] font-extrabold leading-tight">
+            Kompetisi &amp; Teman
+          </h2>
+          <p className="text-[0.86rem] sm:text-[0.88rem] opacity-90 sm:mt-0.5 mb-1.5 leading-relaxed">
             Fastabiqul khairat — berlomba dalam kebaikan menghafal Al-Qur’an bersama teman.
           </p>
-          <p className="text-[0.82rem] font-bold text-[var(--acc)] m-0 tabular">
-            {myRank ? `Peringkat Anda #${myRank}` : 'Aktifkan profil publik untuk masuk peringkat'} •{' '}
+          <p className="text-[0.78rem] sm:text-[0.82rem] font-bold text-[var(--acc)] m-0 tabular">
+            {myRank ? `Peringkat Anda #${myRank}` : 'Aktifkan profil publik untuk masuk peringkat'} ·{' '}
             {acceptedFriendUids.size} teman terhubung
-            {incomingRequests.length > 0 ? ` • ${incomingRequests.length} permintaan masuk` : ''}
+            {incomingRequests.length > 0 ? ` · ${incomingRequests.length} permintaan masuk` : ''}
           </p>
         </div>
       </div>
@@ -163,19 +170,23 @@ export function CompeteView({
 
       {subTab === 'leaderboard' && (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => setScope('all')}
-                className={`q-chip ${scope === 'all' ? 'on' : ''}`}
+                className={`q-chip whitespace-nowrap text-[0.82rem] sm:text-[0.88rem] ${
+                  scope === 'all' ? 'on' : ''
+                }`}
               >
                 Semua Pengguna
               </button>
               <button
                 type="button"
                 onClick={() => setScope('friends')}
-                className={`q-chip ${scope === 'friends' ? 'on' : ''}`}
+                className={`q-chip whitespace-nowrap text-[0.82rem] sm:text-[0.88rem] ${
+                  scope === 'friends' ? 'on' : ''
+                }`}
               >
                 Khusus Teman
               </button>
@@ -185,7 +196,7 @@ export function CompeteView({
               aria-label="Urutkan peringkat berdasarkan"
               value={metric}
               onChange={(e) => setMetric(e.target.value as RankMetric)}
-              className="q-input w-auto min-h-[40px] py-1.5 px-3 text-[0.85rem] font-bold"
+              className="q-input w-full sm:w-auto min-h-[40px] py-1.5 px-3 text-[0.85rem] font-bold"
             >
               <option value="totalStars">Total Bintang</option>
               <option value="miniGameScore">Skor Mini Game</option>
@@ -200,7 +211,7 @@ export function CompeteView({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               {rankedUsers.map((u, idx) => {
                 const rank = idx + 1;
                 const isMe = u.uid === currentUid;
@@ -210,78 +221,101 @@ export function CompeteView({
                 return (
                   <div
                     key={u.uid}
-                    className={`q-card flex items-center gap-3 py-3 px-4 ${
+                    className={`q-card p-3.5 sm:px-4 sm:py-3.5 ${
                       isMe ? 'border-[var(--p)] bg-[var(--soft)]' : ''
                     }`}
                   >
-                    <span
-                      className={`grid place-items-center w-8 h-8 rounded-xl font-extrabold text-[0.9rem] tabular shrink-0 ${
-                        rank === 1
-                          ? 'bg-[var(--acc)] text-[#084738]'
-                          : rank === 2
-                            ? 'bg-[var(--soft)] text-[var(--p2)] border border-[var(--p)]'
-                            : rank === 3
-                              ? 'bg-[var(--line)] text-[var(--ink)]'
-                              : 'text-[var(--mut)]'
-                      }`}
-                    >
-                      #{rank}
-                    </span>
-
-                    <Avatar avatar={u.avatar} />
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <b className="truncate text-[0.96rem]">{u.displayName}</b>
-                        {isMe && (
-                          <span className="text-[0.72rem] font-extrabold text-[var(--p2)]">
-                            (Anda)
-                          </span>
-                        )}
-                        {isFriend && (
-                          <span className="text-[0.72rem] font-bold text-[var(--mut)]">
-                            • Teman
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[0.78rem] text-[var(--mut)] tabular">
-                        Level {u.level} • {u.pagesDone}/604 hal • Mini Game{' '}
-                        {u.miniGameScore.toLocaleString('id-ID')}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <b className="block font-[var(--hd)] text-[1rem] text-[var(--p2)] tabular">
-                        {metric === 'miniGameScore'
-                          ? `${u.miniGameScore.toLocaleString('id-ID')} pt`
-                          : metric === 'pagesDone'
-                            ? `${u.pagesDone} hal`
-                            : `${u.totalStars.toLocaleString('id-ID')}`}
-                      </b>
-                      <span className="block text-[0.72rem] text-[var(--mut)]">
-                        {metric === 'miniGameScore'
-                          ? 'Mini Game'
-                          : metric === 'pagesDone'
-                            ? 'Halaman'
-                            : 'Bintang'}
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                      <span
+                        className={`grid place-items-center w-8 h-8 rounded-xl font-extrabold text-[0.85rem] tabular shrink-0 ${
+                          rank === 1
+                            ? 'bg-[#ffb72b] text-[#132a3e] shadow-xs'
+                            : rank === 2
+                              ? 'bg-[#2f95ff] text-white shadow-xs'
+                              : rank === 3
+                                ? 'bg-[#ff7a45] text-white shadow-xs'
+                                : 'bg-[var(--bg)] text-[var(--mut)] border border-[var(--line)]'
+                        }`}
+                      >
+                        #{rank}
                       </span>
+
+                      <Avatar avatar={u.avatar} />
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <b className="truncate text-[0.95rem]">{u.displayName}</b>
+                          {isMe && (
+                            <span className="text-[0.72rem] font-extrabold text-[var(--p2)] shrink-0">
+                              (Anda)
+                            </span>
+                          )}
+                          {isFriend && (
+                            <span className="text-[0.72rem] font-bold text-[var(--mut)] shrink-0">
+                              · Teman
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[0.76rem] text-[var(--mut)] tabular truncate mt-0.5">
+                          Lv.{u.level} · {u.pagesDone}/604 hal · MG{' '}
+                          {u.miniGameScore.toLocaleString('id-ID')}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0 pl-1">
+                        <b className="block font-[var(--hd)] text-[1rem] sm:text-[1.05rem] text-[var(--p2)] tabular">
+                          {metric === 'miniGameScore'
+                            ? `${u.miniGameScore.toLocaleString('id-ID')} pt`
+                            : metric === 'pagesDone'
+                              ? `${u.pagesDone} hal`
+                              : `${u.totalStars.toLocaleString('id-ID')}`}
+                        </b>
+                        <span className="block text-[0.7rem] text-[var(--mut)]">
+                          {metric === 'miniGameScore'
+                            ? 'Mini Game'
+                            : metric === 'pagesDone'
+                              ? 'Halaman'
+                              : 'Bintang'}
+                        </span>
+                      </div>
+
+                      {!isMe && !isFriend && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() =>
+                            onSendFriendRequest(u).then(() =>
+                              onToast(`Permintaan teman dikirim ke ${u.displayName}`),
+                            )
+                          }
+                          aria-label={`Tambah ${u.displayName} sebagai teman`}
+                          className="hidden sm:inline-flex q-btn ghost min-h-[38px] px-3 py-1.5 text-[0.78rem] shrink-0 whitespace-nowrap"
+                        >
+                          <Icon name="userplus" />
+                          {isPending ? 'Terkirim' : 'Teman'}
+                        </button>
+                      )}
                     </div>
 
                     {!isMe && !isFriend && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() =>
-                          onSendFriendRequest(u).then(() =>
-                            onToast(`Permintaan teman dikirim ke ${u.displayName}`),
-                          )
-                        }
-                        aria-label={`Tambah ${u.displayName} sebagai teman`}
-                        className="q-btn ghost min-h-[38px] px-2.5 py-1.5 text-[0.78rem] shrink-0"
-                      >
-                        <Icon name="userplus" />
-                        {isPending ? 'Terkirim' : 'Teman'}
-                      </button>
+                      <div className="flex sm:hidden items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-[var(--line)]/70">
+                        <span className="text-[0.74rem] text-[var(--mut)]">
+                          {isPending ? 'Permintaan teman terkirim' : 'Belum terhubung sebagai teman'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() =>
+                            onSendFriendRequest(u).then(() =>
+                              onToast(`Permintaan teman dikirim ke ${u.displayName}`),
+                            )
+                          }
+                          className="q-btn ghost min-h-[36px] px-3 py-1 text-[0.76rem] shrink-0 whitespace-nowrap"
+                        >
+                          <Icon name="userplus" />
+                          {isPending ? 'Terkirim' : 'Tambah Teman'}
+                        </button>
+                      </div>
                     )}
                   </div>
                 );
@@ -300,7 +334,10 @@ export function CompeteView({
                 Permintaan Pertemanan Masuk ({incomingRequests.length})
               </h3>
               {incomingRequests.map((req) => (
-                <div key={req.id} className="q-card flex items-center justify-between gap-3 py-3">
+                <div
+                  key={req.id}
+                  className="q-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
+                >
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar avatar={req.fromAvatar} />
                     <div className="min-w-0">
@@ -310,7 +347,7 @@ export function CompeteView({
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-2 shrink-0">
+                  <div className="grid grid-cols-2 sm:flex gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -341,12 +378,12 @@ export function CompeteView({
 
           {/* Daftar Teman & Duel Perbandingan */}
           <section className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[1rem] font-extrabold">Teman & Duel Skor</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[1rem] font-extrabold">Teman &amp; Duel Skor</h3>
               <button
                 type="button"
                 onClick={onPlayMiniGame}
-                className="text-[0.84rem] font-extrabold text-[var(--p2)] hover:underline"
+                className="text-[0.82rem] font-extrabold text-[var(--p2)] hover:underline"
               >
                 Main Mini Game untuk naikkan skor
               </button>

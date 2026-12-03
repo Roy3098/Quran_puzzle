@@ -302,28 +302,28 @@ const GAME_CARDS: {
     title: 'Tebak Surat',
     desc: 'Baca atau dengarkan potongan ayat, lalu tebak nama suratnya.',
     icon: 'quran',
-    accent: '#0b7a5e',
+    accent: '#10b981',
   },
   {
     id: 'tebak_ayat',
     title: 'Tebak Lanjutan Ayat',
     desc: 'Pilih ayat berikutnya yang tepat sesuai urutan mushaf.',
     icon: 'book',
-    accent: '#f2b627',
+    accent: '#ffb72b',
   },
   {
     id: 'ujung_ayat',
     title: 'Lengkapi Ujung Ayat',
     desc: 'Tebak kata penutup ayat (fashilah) yang tersembunyi.',
     icon: 'target',
-    accent: '#2f6fd1',
+    accent: '#2f95ff',
   },
   {
     id: 'tebak_fakta',
     title: 'Tebak Juz & Fakta',
     desc: 'Tebak-tebakan posisi juz, jumlah ayat, urutan surat, dan halaman.',
     icon: 'star8',
-    accent: '#d97b1e',
+    accent: '#8b5cf6',
   },
 ];
 
@@ -491,17 +491,24 @@ export function MiniGamesView({
   if (!activeType) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="q-hero">
-          <span className="grid place-items-center w-14 h-14 rounded-2xl bg-white/15 text-[var(--acc)] text-[1.7rem] shrink-0">
-            <Icon name="gamepad" />
-          </span>
+        <div className="q-hero play">
+          <div className="flex items-center gap-3 sm:contents">
+            <span className="grid place-items-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 text-[#ffd447] text-[1.5rem] sm:text-[1.75rem] shrink-0">
+              <Icon name="gamepad" />
+            </span>
+            <h2 className="text-[1.32rem] sm:hidden font-extrabold leading-tight">
+              Mini Game Al-Qur’an
+            </h2>
+          </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-[1.45rem] font-extrabold leading-tight">Mini Game Al-Qur’an</h2>
-            <p className="text-[0.88rem] opacity-90 mt-1 mb-0">
-              Soal disesuaikan dengan hafalan & proyek Anda. Skor menambah bintang serta peringkat
-              kompetisi.
+            <h2 className="hidden sm:block text-[1.45rem] font-extrabold leading-tight">
+              Mini Game Al-Qur’an
+            </h2>
+            <p className="text-[0.86rem] sm:text-[0.88rem] opacity-90 sm:mt-1 mb-0 leading-relaxed">
+              Soal disesuaikan dengan hafalan &amp; proyek Anda. Skor menambah bintang serta
+              peringkat kompetisi.
             </p>
-            <p className="text-[0.82rem] font-bold text-[var(--acc)] mt-1.5 mb-0 tabular">
+            <p className="text-[0.8rem] sm:text-[0.82rem] font-bold text-[var(--acc)] mt-1.5 mb-0 tabular">
               Total Skor Mini Game Anda: {bestMiniGameScore.toLocaleString('id-ID')} poin
             </p>
           </div>
@@ -534,52 +541,69 @@ export function MiniGamesView({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Pilih cakupan soal mini game">
+          <div
+            className="grid grid-cols-1 min-[440px]:grid-cols-3 gap-2"
+            role="group"
+            aria-label="Pilih cakupan soal mini game"
+          >
             <button
               type="button"
               onClick={() => setQuizSource('hafalan')}
-              className={`q-chip ${quizSource === 'hafalan' ? 'on' : ''}`}
+              className={`q-chip text-center whitespace-nowrap text-[0.82rem] ${
+                quizSource === 'hafalan' ? 'on' : ''
+              }`}
             >
-              Sesuai Hafalan Saya ({userPages.length > 0 ? `${userPages.length} hal` : 'Juz 30'})
+              Hafalan ({userPages.length > 0 ? `${userPages.length} hal` : 'Juz 30'})
             </button>
             <button
               type="button"
               onClick={() => setQuizSource('juz30')}
-              className={`q-chip ${quizSource === 'juz30' ? 'on' : ''}`}
+              className={`q-chip text-center whitespace-nowrap text-[0.82rem] ${
+                quizSource === 'juz30' ? 'on' : ''
+              }`}
             >
-              Juz ‘Amma (Juz 30)
+              Juz ‘Amma
             </button>
             <button
               type="button"
               onClick={() => setQuizSource('semua')}
-              className={`q-chip ${quizSource === 'semua' ? 'on' : ''}`}
+              className={`q-chip text-center whitespace-nowrap text-[0.82rem] ${
+                quizSource === 'semua' ? 'on' : ''
+              }`}
             >
               Semua Al-Qur’an
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {GAME_CARDS.map((card) => (
             <button
               key={card.id}
               type="button"
               onClick={() => startGame(card.id)}
-              className="q-card text-left flex items-start gap-3.5 hover:border-[var(--p)] transition-colors"
+              className="q-card text-left flex items-start gap-3.5 hover:border-[var(--sky)] active:scale-[0.98] transition-all"
+              style={{
+                background: `linear-gradient(155deg, color-mix(in srgb, ${card.accent} 8%, var(--card)) 0%, var(--card) 65%)`,
+              }}
             >
               <span
-                className="grid place-items-center w-12 h-12 rounded-2xl text-[1.4rem] shrink-0"
+                className="grid place-items-center w-12 h-12 rounded-2xl text-[1.45rem] shrink-0 text-white shadow-xs"
                 style={{
-                  color: card.accent,
-                  backgroundColor: `color-mix(in srgb, ${card.accent} 16%, transparent)`,
+                  background: `linear-gradient(135deg, ${card.accent}, color-mix(in srgb, ${card.accent} 70%, #132a3e))`,
                 }}
               >
                 <Icon name={card.icon} />
               </span>
               <span className="flex-1 min-w-0">
                 <b className="block text-[1.04rem] font-extrabold">{card.title}</b>
-                <span className="block text-[0.84rem] text-[var(--mut)] mt-0.5">{card.desc}</span>
-                <span className="inline-flex items-center gap-1 text-[0.82rem] font-extrabold text-[var(--p2)] mt-2">
+                <span className="block text-[0.82rem] text-[var(--mut)] mt-0.5 leading-snug">
+                  {card.desc}
+                </span>
+                <span
+                  className="inline-flex items-center gap-1 text-[0.8rem] font-extrabold mt-2"
+                  style={{ color: card.accent === '#ffb72b' ? '#c87e00' : card.accent }}
+                >
                   Main 10 soal
                   <Icon name="chevronright" />
                 </span>
@@ -632,7 +656,7 @@ export function MiniGamesView({
 
   return (
     <div className="flex flex-col gap-3.5 max-w-2xl mx-auto">
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -640,16 +664,16 @@ export function MiniGamesView({
             setActiveType(null);
           }}
           aria-label="Kembali ke daftar mini game"
-          className="grid place-items-center w-11 h-11 rounded-xl border-2 border-[var(--line)] bg-[var(--card)]"
+          className="grid place-items-center w-10 h-10 shrink-0 rounded-xl border border-[var(--line)] bg-[var(--card)] shadow-[var(--sh)]"
         >
           <Icon name="back" />
         </button>
 
-        <div className="flex gap-1" aria-label={`${hearts} dari ${MAX_HEARTS} nyawa`}>
+        <div className="flex gap-0.5 shrink-0" aria-label={`${hearts} dari ${MAX_HEARTS} nyawa`}>
           {Array.from({ length: MAX_HEARTS }, (_, i) => (
             <span
               key={i}
-              className={`grid text-[1.15rem] ${
+              className={`grid text-[1.05rem] ${
                 i < hearts ? 'text-[var(--pink)]' : 'text-[var(--line)]'
               }`}
             >
@@ -660,26 +684,29 @@ export function MiniGamesView({
 
         <div className="flex-1 h-2.5 bg-[var(--line)] rounded-full overflow-hidden">
           <div
-            className="h-full bg-[var(--p)] rounded-full transition-all duration-300"
-            style={{ width: `${((questionIdx + 1) / TOTAL_QUESTIONS) * 100}%` }}
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${((questionIdx + 1) / TOTAL_QUESTIONS) * 100}%`,
+              background: 'linear-gradient(90deg, #10b981, #2f95ff, #ffb72b)',
+            }}
           />
         </div>
 
-        <span className="text-[0.85rem] font-extrabold text-[var(--mut)] tabular">
+        <span className="text-[0.82rem] font-extrabold text-[var(--mut)] tabular shrink-0">
           {questionIdx + 1}/{TOTAL_QUESTIONS}
         </span>
 
-        <span className="inline-flex items-center gap-1 font-extrabold text-[var(--acc)] tabular">
+        <span className="inline-flex items-center gap-1 font-extrabold text-[var(--acc)] tabular shrink-0">
           <Icon name="star" />
           {score}
         </span>
       </div>
 
       {question && (
-        <div className="q-card flex flex-col gap-4">
+        <div className="q-card flex flex-col gap-3.5">
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="inline-block text-[0.75rem] font-extrabold text-[var(--p2)] mb-1">
+            <div className="min-w-0">
+              <span className="inline-block text-[0.74rem] font-extrabold text-[var(--p2)] mb-1">
                 {quizSource === 'hafalan'
                   ? userPages.length > 0
                     ? 'Dari Hafalan Saya'
@@ -688,7 +715,9 @@ export function MiniGamesView({
                     ? 'Juz ‘Amma'
                     : 'Semua Al-Qur’an'}
               </span>
-              <h3 className="text-[1.06rem] font-extrabold leading-snug">{question.prompt}</h3>
+              <h3 className="text-[1.02rem] sm:text-[1.06rem] font-extrabold leading-snug">
+                {question.prompt}
+              </h3>
             </div>
             {question.surahNum && question.ayahNum && (
               <button
@@ -704,7 +733,7 @@ export function MiniGamesView({
 
           {question.arabicPrompt && (
             <div
-              className="rounded-2xl border-2 border-[#c9a54a] bg-[var(--paper)] px-4 py-4 text-center text-[1.55rem] sm:text-[1.75rem] leading-[2]"
+              className="rounded-2xl border border-[#c9a54a]/70 bg-[var(--paper)] px-3.5 py-4 text-center text-[1.45rem] sm:text-[1.75rem] leading-[2]"
               style={{ fontFamily: 'var(--ar)', direction: 'rtl' }}
             >
               {question.arabicPrompt}
@@ -717,7 +746,7 @@ export function MiniGamesView({
               const isChosen = selectedIdx === idx;
               const isRight = idx === question.correctIndex;
 
-              let borderClass = 'border-[var(--line)] bg-[var(--bg)]';
+              let borderClass = 'border-[var(--line)] bg-[var(--bg)] hover:border-[var(--p)]';
               if (answered) {
                 if (isRight) {
                   borderClass = 'border-[var(--p)] bg-[var(--soft)]';
@@ -733,20 +762,20 @@ export function MiniGamesView({
                   type="button"
                   disabled={answered}
                   onClick={() => handleSelectOption(idx)}
-                  className={`text-left border-2 rounded-2xl px-4 py-3 min-h-[56px] transition-colors ${borderClass}`}
+                  className={`text-left border rounded-2xl px-4 py-3 min-h-[54px] active:scale-[0.99] transition-all ${borderClass}`}
                 >
                   <span
                     className={`block ${
                       opt.isArabic
-                        ? 'font-normal text-[1.45rem] text-right leading-[1.9]'
-                        : 'font-bold text-[0.98rem]'
+                        ? 'font-normal text-[1.42rem] text-right leading-[1.9]'
+                        : 'font-bold text-[0.95rem]'
                     }`}
                     style={opt.isArabic ? { fontFamily: 'var(--ar)', direction: 'rtl' } : undefined}
                   >
                     {opt.label}
                   </span>
                   {opt.sub && (
-                    <span className="block text-[0.78rem] text-[var(--mut)] mt-0.5">
+                    <span className="block text-[0.76rem] text-[var(--mut)] mt-0.5">
                       {opt.sub}
                     </span>
                   )}

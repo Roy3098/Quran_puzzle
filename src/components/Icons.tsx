@@ -301,6 +301,14 @@ export function Icon({
             <circle cx="15" cy="17" r="2.2" fill="var(--card)" />
           </>
         );
+      case 'translate':
+        return (
+          <>
+            <path d="M4 6h10M9 4v2c0 4.4-2.2 7.5-5 9" />
+            <path d="M6.5 9.5c1.5 2.4 3.6 4.2 5.5 5" />
+            <path d="M13 19l3.5-9L20 19M14.2 16.5h4.6" />
+          </>
+        );
     }
   };
 

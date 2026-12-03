@@ -4,6 +4,8 @@ export type BrowseMode = 'juz' | 'surah' | 'page';
 
 export type LearnMode = 'test' | 'read' | 'memorize';
 
+export type MushafViewMode = 'mushaf' | 'translation';
+
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export type AvatarId =
@@ -55,7 +57,8 @@ export type IconName =
   | 'gamepad'
   | 'userplus'
   | 'close'
-  | 'sliders';
+  | 'sliders'
+  | 'translate';
 
 export interface Profile {
   name: string;
