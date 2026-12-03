@@ -1,11 +1,26 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { LineToken, MushafRow, WordItem } from '../types';
-import { ALL, AR, BSM, PS, QARI, ar, juzOf, poolOf, sName, toks, wlen } from '../utils/quran';
+import type { LearnMode, LineToken, MushafRow, WordItem } from '../types';
+import {
+  ALL,
+  AR,
+  BSM,
+  PS,
+  QARI,
+  ar,
+  juzOf,
+  ord,
+  pageOfAyah,
+  poolOf,
+  sName,
+  toks,
+  wlen,
+} from '../utils/quran';
 import { Icon } from './Icons';
+import { PlaybackSettingsModal, type PlaybackRangeConfig } from './PlaybackSettingsModal';
 
 interface GameViewProps {
   initialPage: number;
-  readMode: boolean;
+  learnMode: LearnMode;
   qari: string;
   fontScale: number;
   soundEnabled: boolean;
@@ -30,7 +45,9 @@ function buildMushafPage(p: number): PageLayoutResult {
   const ayahs: { s: number; a: number }[] = [];
 
   let cur: Extract<MushafRow, { k: 'tx' }> | null = null;
-  for (const a of ALL.slice(PS[p - 1] - 1, PS[p] - 1)) {
+  const start = PS[p - 1] - 1;
+  const end = p < 604 ? PS[p] - 1 : ALL.length;
+  for (const a of ALL.slice(start, end)) {
     if (a.i === 1) {
       rows.push({ k: 'hd', s: a.s });
       if (a.s !== 1 && a.s !== 9) {
@@ -113,9 +130,19 @@ function generateOptions(words: WordItem[], index: number, juz: number): string[
 
 const p3 = (n: number) => String(n).padStart(3, '0');
 
+function defaultPageRange(p: number): { start: { s: number; a: number }; end: { s: number; a: number } } {
+  const firstRef = ALL[PS[p - 1] - 1];
+  const lastIdx = p < 604 ? PS[p] - 2 : ALL.length - 1;
+  const lastRef = ALL[Math.max(PS[p - 1] - 1, lastIdx)];
+  return {
+    start: { s: firstRef.s, a: firstRef.i },
+    end: { s: lastRef.s, a: lastRef.i },
+  };
+}
+
 export function GameView({
   initialPage,
-  readMode,
+  learnMode,
   qari,
   fontScale,
   onChangeQari,
@@ -126,6 +153,10 @@ export function GameView({
   onToast,
   onExit,
 }: GameViewProps) {
+  const isTestMode = learnMode === 'test';
+  const isMemorizeMode = learnMode === 'memorize';
+  const readMode = !isTestMode;
+
   const [pg, setPg] = useState(initialPage);
   const [runNonce, setRunNonce] = useState(0);
   const [idx, setIdx] = useState(0);
@@ -142,34 +173,41 @@ export function GameView({
   const [slideDir, setSlideDir] = useState<0 | 1 | -1>(0);
   const [slideTick, setSlideTick] = useState(0);
 
+  // Memorize mode masking toggle
+  const [maskMemorize, setMaskMemorize] = useState(false);
+  const [revealedAyahKey, setRevealedAyahKey] = useState<string | null>(null);
+
   // Audio state
   const [aS, setAS] = useState(0);
   const [aA, setAA] = useState(0);
   const [aPl, setAPl] = useState(false);
   const [audioErr, setAudioErr] = useState(false);
 
-  // Tikrar / Loop Range state (for Read & Listen mode)
-  const [loopOpen, setLoopOpen] = useState(false);
-  const [loopEnabled, setLoopEnabled] = useState(false);
-  const [loopFrom, setLoopFrom] = useState(0);
-  const [loopTo, setLoopTo] = useState(0);
-  const [loopPerAyah, setLoopPerAyah] = useState<1 | 2 | 3 | 5>(2);
-  const [loopTotal, setLoopTotal] = useState<0 | 3 | 5>(0);
+  // Playback settings popup state (matching Pengaturan Pemutaran)
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const initBounds = useMemo(() => defaultPageRange(initialPage), [initialPage]);
+  const [rangeStart, setRangeStart] = useState(initBounds.start);
+  const [rangeEnd, setRangeEnd] = useState(initBounds.end);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [repeatPerAyah, setRepeatPerAyah] = useState<number>(() => (isMemorizeMode ? 2 : 1));
+  const [repeatRange, setRepeatRange] = useState<number>(() => (isMemorizeMode ? 0 : 1));
   const [curAyahRep, setCurAyahRep] = useState(1);
   const [curRangeRep, setCurRangeRep] = useState(1);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const aChRef = useRef(false);
   const ayahsRef = useRef<{ s: number; a: number }[]>([]);
+  const pgRef = useRef(pg);
+  const skipRangeResetRef = useRef(false);
   const aStateRef = useRef({ s: 0, a: 0, pl: false });
-  const loopRef = useRef({
-    enabled: false,
-    from: 0,
-    to: 0,
-    perAyah: 2 as 1 | 2 | 3 | 5,
-    total: 0 as 0 | 3 | 5,
-    curAyahRep: 1,
-    curRangeRep: 1,
+  const playbackRef = useRef({
+    rangeStart,
+    rangeEnd,
+    playbackRate,
+    repeatPerAyah,
+    repeatRange,
+    curAyahRep,
+    curRangeRep,
   });
   const qariRef = useRef(qari);
   const lastTapRef = useRef(0);
@@ -179,13 +217,14 @@ export function GameView({
   const textRef = useRef<HTMLDivElement | null>(null);
 
   qariRef.current = qari;
+  pgRef.current = pg;
   aStateRef.current = { s: aS, a: aA, pl: aPl };
-  loopRef.current = {
-    enabled: loopEnabled,
-    from: loopFrom,
-    to: loopTo,
-    perAyah: loopPerAyah,
-    total: loopTotal,
+  playbackRef.current = {
+    rangeStart,
+    rangeEnd,
+    playbackRate,
+    repeatPerAyah,
+    repeatRange,
     curAyahRep,
     curRangeRep,
   };
@@ -206,7 +245,7 @@ export function GameView({
   }, []);
 
   const playAt = useCallback(
-    (s: number, a: number, chain: boolean, overrideQari?: string) => {
+    (s: number, a: number, chain: boolean, overrideQari?: string, overrideRate?: number) => {
       const au = audioRef.current;
       if (!au) return;
       aChRef.current = chain;
@@ -215,17 +254,30 @@ export function GameView({
       setAPl(true);
       setAudioErr(false);
       const rq = overrideQari || qariRef.current;
+      const rate = overrideRate ?? playbackRef.current.playbackRate;
       au.src = `https://everyayah.com/data/${rq}/${p3(s)}${p3(a)}.mp3`;
-      au.play().catch((err) => {
-        if (err && err.name !== 'AbortError') {
-          setAPl(false);
-          setAudioErr(true);
-          onToast('Audio tidak bisa dimuat. Coba murottal di Quran.com.');
-        }
-      });
+      au.playbackRate = rate;
+      au.play()
+        .then(() => {
+          au.playbackRate = rate;
+        })
+        .catch((err) => {
+          if (err && err.name !== 'AbortError') {
+            setAPl(false);
+            setAudioErr(true);
+            onToast('Audio tidak dapat dimuat. Coba periksa koneksi atau pilih qari lain.');
+          }
+        });
     },
     [onToast],
   );
+
+  // Sync playbackRate dynamically while playing
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
 
   // Initialize single Audio element
   useEffect(() => {
@@ -235,47 +287,78 @@ export function GameView({
     const handleError = () => {
       setAPl(false);
       setAudioErr(true);
-      onToast('Audio tidak bisa dimuat. Coba murottal di Quran.com.');
+      onToast('Audio tidak dapat dimuat. Coba periksa koneksi atau pilih qari lain.');
     };
 
     const handleEnded = () => {
-      const list = ayahsRef.current;
       const { s, a } = aStateRef.current;
-      const curIdx = list.findIndex((item) => item.s === s && item.a === a);
-      const lp = loopRef.current;
+      const pb = playbackRef.current;
+      const list = ayahsRef.current;
 
-      if (aChRef.current && lp.enabled && list.length > 0) {
-        const start = Math.max(0, Math.min(lp.from, lp.to));
-        const end = Math.min(list.length - 1, Math.max(lp.from, lp.to));
-        if (curIdx >= start && curIdx <= end) {
-          if (lp.curAyahRep < lp.perAyah) {
-            setCurAyahRep(lp.curAyahRep + 1);
-            playAt(list[curIdx].s, list[curIdx].a, true);
-            return;
-          }
-          if (curIdx < end) {
-            setCurAyahRep(1);
-            playAt(list[curIdx + 1].s, list[curIdx + 1].a, true);
-            return;
-          }
-          if (lp.total === 0 || lp.curRangeRep < lp.total) {
-            setCurAyahRep(1);
-            setCurRangeRep(lp.curRangeRep + 1);
-            playAt(list[start].s, list[start].a, true);
-            return;
-          }
-          setAPl(false);
-          setAS(0);
-          setAA(0);
-          setCurAyahRep(1);
-          setCurRangeRep(1);
-          onToast(`Selesai ${lp.total} putaran rentang ayat.`);
-          return;
-        }
+      if (!aChRef.current) {
+        setAPl(false);
+        setAS(0);
+        setAA(0);
+        return;
       }
 
-      if (aChRef.current && curIdx >= 0 && curIdx < list.length - 1) {
+      const startOrd = ord(pb.rangeStart.s, pb.rangeStart.a);
+      const endOrd = ord(pb.rangeEnd.s, pb.rangeEnd.a);
+      const curOrd = ord(s, a);
+
+      // Repeat within configured range [rangeStart .. rangeEnd] (works across pages too!)
+      if (curOrd >= startOrd && curOrd <= endOrd) {
+        if (pb.repeatPerAyah === 0 || pb.curAyahRep < pb.repeatPerAyah) {
+          setCurAyahRep(pb.curAyahRep + 1);
+          playAt(s, a, true);
+          return;
+        }
+        if (curOrd < endOrd) {
+          const nextRef = ALL[curOrd]; // ord is 1-based, so ALL[curOrd] is the next ayah
+          if (nextRef) {
+            setCurAyahRep(1);
+            const nextPg = pageOfAyah(nextRef.s, nextRef.i);
+            if (nextPg !== pgRef.current) {
+              skipRangeResetRef.current = true;
+              setSlideDir(nextPg > pgRef.current ? 1 : -1);
+              setSlideTick((t) => t + 1);
+              setPg(nextPg);
+            }
+            playAt(nextRef.s, nextRef.i, true);
+            return;
+          }
+        }
+        // Reached end of range
+        if (pb.repeatRange === 0 || pb.curRangeRep < pb.repeatRange) {
+          const firstRef = ALL[startOrd - 1];
+          if (firstRef) {
+            setCurAyahRep(1);
+            setCurRangeRep(pb.curRangeRep + 1);
+            const startPg = pageOfAyah(firstRef.s, firstRef.i);
+            if (startPg !== pgRef.current) {
+              skipRangeResetRef.current = true;
+              setSlideDir(startPg > pgRef.current ? 1 : -1);
+              setSlideTick((t) => t + 1);
+              setPg(startPg);
+            }
+            playAt(firstRef.s, firstRef.i, true);
+            return;
+          }
+        }
+        setAPl(false);
+        setAS(0);
+        setAA(0);
+        setCurAyahRep(1);
+        setCurRangeRep(1);
+        onToast('Putaran rentang ayat selesai.');
+        return;
+      }
+
+      // Fallback sequential page playback
+      const curIdx = list.findIndex((item) => item.s === s && item.a === a);
+      if (curIdx >= 0 && curIdx < list.length - 1) {
         const next = list[curIdx + 1];
+        setCurAyahRep(1);
         playAt(next.s, next.a, true);
       } else {
         setAPl(false);
@@ -295,7 +378,7 @@ export function GameView({
     };
   }, [onToast, playAt]);
 
-  // Reset game & loop bounds when page or runNonce changes
+  // Reset game & default page range bounds when page or runNonce changes manually
   useEffect(() => {
     onSaveLastPage(pg);
     setIdx(0);
@@ -308,13 +391,20 @@ export function GameView({
     setWrongOpts(new Set());
     setHintActive(false);
     setOverlay(null);
+    setRevealedAyahKey(null);
     lastTapRef.current = 0;
     setOptions(generateOptions(words, 0, juz));
-    setLoopFrom(0);
-    setLoopTo(Math.max(0, ayahs.length - 1));
-    setCurAyahRep(1);
-    setCurRangeRep(1);
-  }, [pg, runNonce, words, ayahs.length, juz, onSaveLastPage]);
+
+    if (skipRangeResetRef.current) {
+      skipRangeResetRef.current = false;
+    } else {
+      const bounds = defaultPageRange(pg);
+      setRangeStart(bounds.start);
+      setRangeEnd(bounds.end);
+      setCurAyahRep(1);
+      setCurRangeRep(1);
+    }
+  }, [pg, runNonce, words, juz, onSaveLastPage]);
 
   // Fit lines to container width
   const fitLines = useCallback(() => {
@@ -350,7 +440,7 @@ export function GameView({
     }
   }, [idx, readMode, pg, runNonce]);
 
-  // Auto-scroll highlighted ayah in read mode
+  // Auto-scroll highlighted ayah in audio modes
   useEffect(() => {
     if (!readMode || !aPl || !aS || !textRef.current) return;
     const hlEl = textRef.current.querySelector(`[data-s="${aS}"][data-a="${aA}"]`);
@@ -392,7 +482,6 @@ export function GameView({
         const nextPageData = buildMushafPage(nextPg);
         if (nextPageData.ayahs.length > 0) {
           const firstAyah = nextPageData.ayahs[0];
-          // Start immediately on next tick so ayahsRef/page state aligns cleanly
           window.setTimeout(() => playAt(firstAyah.s, firstAyah.a, true), 0);
         }
       }
@@ -406,10 +495,10 @@ export function GameView({
     };
   }, []);
 
-  // Keyboard navigation (ArrowLeft = next page RTL, ArrowRight = prev page RTL)
+  // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (overlay) return;
+      if (overlay || settingsOpen) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         turn(1);
@@ -420,7 +509,7 @@ export function GameView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [overlay, turn]);
+  }, [overlay, settingsOpen, turn]);
 
   const handleRestart = () => {
     stopAudio();
@@ -496,12 +585,14 @@ export function GameView({
 
   const toggleMainAudio = () => {
     if (!aS) {
-      if (ayahs.length > 0) {
-        const startIdx = loopEnabled ? Math.max(0, Math.min(loopFrom, loopTo, ayahs.length - 1)) : 0;
-        setCurAyahRep(1);
-        setCurRangeRep(1);
-        playAt(ayahs[startIdx].s, ayahs[startIdx].a, true);
+      setCurAyahRep(1);
+      setCurRangeRep(1);
+      const startPg = pageOfAyah(rangeStart.s, rangeStart.a);
+      if (startPg !== pg) {
+        skipRangeResetRef.current = true;
+        setPg(startPg);
       }
+      playAt(rangeStart.s, rangeStart.a, true);
       return;
     }
     const au = audioRef.current;
@@ -510,6 +601,7 @@ export function GameView({
       au.pause();
       setAPl(false);
     } else {
+      au.playbackRate = playbackRate;
       au.play().catch(() => {});
       setAPl(true);
     }
@@ -524,6 +616,27 @@ export function GameView({
     playAt(target.s, target.a, true);
   };
 
+  const handleApplySettingsAndPlay = (cfg: PlaybackRangeConfig) => {
+    setRangeStart(cfg.rangeStart);
+    setRangeEnd(cfg.rangeEnd);
+    if (cfg.qari !== qari) onChangeQari(cfg.qari);
+    setPlaybackRate(cfg.playbackRate);
+    setRepeatPerAyah(cfg.repeatPerAyah);
+    setRepeatRange(cfg.repeatRange);
+    setCurAyahRep(1);
+    setCurRangeRep(1);
+    setSettingsOpen(false);
+
+    const targetPg = pageOfAyah(cfg.rangeStart.s, cfg.rangeStart.a);
+    if (targetPg !== pg) {
+      skipRangeResetRef.current = true;
+      setSlideDir(targetPg > pg ? 1 : -1);
+      setSlideTick((t) => t + 1);
+      setPg(targetPg);
+    }
+    playAt(cfg.rangeStart.s, cfg.rangeStart.a, true, cfg.qari, cfg.playbackRate);
+  };
+
   const isPeekingWord = (wordIdx: number) => {
     if (!peekTarget) return false;
     if (peekTarget.w != null) return peekTarget.w === wordIdx;
@@ -535,27 +648,33 @@ export function GameView({
     onExit();
   };
 
+  const currentPageSurah = ayahs[0]?.s || 1;
+  const currentPageAyah = ayahs[0]?.a || 1;
+  const speedText = playbackRate === 1 ? '1x' : `${String(playbackRate).replace('.', ',')}x`;
+  const repAyahText = repeatPerAyah === 0 ? '∞' : `${repeatPerAyah}x`;
+  const repRangeText = repeatRange === 0 ? '∞' : `${repeatRange}x`;
+
   return (
     <section className="game-shell" aria-label="Area belajar halaman mushaf">
-      <div className="max-w-[600px] mx-auto h-full flex flex-col gap-2.5 p-3">
+      <div className="max-w-[600px] mx-auto h-full flex flex-col gap-2 p-2.5 sm:p-3">
         {/* Top Control Bar */}
-        <div className="flex items-center gap-2 text-[0.95rem]">
+        <div className="flex items-center gap-2 text-[0.92rem]">
           <button
             type="button"
             onClick={handleExit}
             aria-label="Kembali"
-            className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)] text-[1.15rem]"
+            className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)] text-[1.1rem]"
           >
             <Icon name="back" />
           </button>
 
-          {!readMode && (
+          {!readMode ? (
             <>
               <div className="flex gap-0.5" aria-label={`${hearts} dari 5 nyawa`}>
                 {Array.from({ length: 5 }, (_, i) => (
                   <span
                     key={i}
-                    className={`grid text-[1.15rem] ${
+                    className={`grid text-[1.1rem] ${
                       i < hearts ? 'text-[var(--pink)]' : 'text-[var(--line)]'
                     }`}
                   >
@@ -580,11 +699,49 @@ export function GameView({
                 type="button"
                 onClick={handleRestart}
                 aria-label="Ulangi halaman"
-                className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)] text-[1.15rem]"
+                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)] text-[1.1rem]"
               >
                 <Icon name="refresh" />
               </button>
             </>
+          ) : (
+            <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0">
+                <b className="block text-[0.95rem] font-extrabold truncate">
+                  {isMemorizeMode ? 'Menghafal' : 'Baca dan Dengar'}
+                </b>
+                <span className="block text-[0.74rem] text-[var(--mut)] truncate tabular">
+                  {sName(rangeStart.s)} {rangeStart.s}:{rangeStart.a} – {sName(rangeEnd.s)}{' '}
+                  {rangeEnd.s}:{rangeEnd.a}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isMemorizeMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMaskMemorize((m) => !m);
+                      setRevealedAyahKey(null);
+                    }}
+                    className={`tool-btn min-h-[38px] px-2.5 text-[0.76rem] ${
+                      maskMemorize ? 'bg-[var(--soft)] border-[var(--p)]' : ''
+                    }`}
+                  >
+                    <Icon name={maskMemorize ? 'eyeoff' : 'eye'} className="text-[var(--p2)]" />
+                    {maskMemorize ? 'Tampil' : 'Samarkan'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="tool-btn min-h-[38px] px-2.5 text-[0.76rem] border-[var(--p)]"
+                  aria-label="Buka pengaturan pemutaran"
+                >
+                  <Icon name="sliders" className="text-[var(--p2)]" />
+                  Atur
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
@@ -608,7 +765,7 @@ export function GameView({
             }
           }}
         >
-          <div className="flex items-center justify-between bg-[var(--deep)] text-white rounded-xl px-2 py-1.5 font-bold mb-2.5 text-[0.9rem]">
+          <div className="flex items-center justify-between bg-[var(--deep)] text-white rounded-xl px-2 py-1.5 font-bold mb-2.5 text-[0.88rem]">
             <button
               type="button"
               disabled={pg >= 604}
@@ -656,7 +813,13 @@ export function GameView({
                 <div key={`ln-${rIdx}-${lIdx}`} className="ln">
                   {lineTokens.map((tok, tIdx) => {
                     const wordInfo = words[tok.w];
+                    const ayahKey = `${wordInfo.s}:${wordInfo.a}`;
                     const isHighlighted = readMode && wordInfo.s === aS && wordInfo.a === aA;
+                    const isBlurredMem =
+                      isMemorizeMode &&
+                      maskMemorize &&
+                      revealedAyahKey !== ayahKey &&
+                      !(aPl && isHighlighted);
 
                     if (tok.m != null) {
                       const showNum = readMode || tok.w < idx;
@@ -695,6 +858,10 @@ export function GameView({
                         onClick={
                           readMode
                             ? () => {
+                                if (isMemorizeMode && maskMemorize) {
+                                  setRevealedAyahKey((prev) => (prev === ayahKey ? null : ayahKey));
+                                  return;
+                                }
                                 setCurAyahRep(1);
                                 playAt(wordInfo.s, wordInfo.a, true);
                               }
@@ -706,7 +873,9 @@ export function GameView({
                               ? 'ok'
                               : ''
                             : `ph ${isCurrent ? 'cur' : ''} ${isPeeking ? 'pk' : ''}`
-                        } ${isHighlighted ? 'hl' : ''} ${readMode ? 'cursor-pointer' : ''}`}
+                        } ${isHighlighted ? 'hl' : ''} ${isBlurredMem ? 'blur-mem' : ''} ${
+                          readMode ? 'cursor-pointer' : ''
+                        }`}
                       >
                         {wordInfo.t}
                       </span>
@@ -721,8 +890,8 @@ export function GameView({
 
         {/* Bottom Interactive Deck */}
         {!readMode ? (
-          <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-3 shadow-[var(--sh)]">
-            <div className="flex justify-between items-center flex-wrap gap-2 font-bold text-[0.85rem] mb-2">
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-2.5 sm:p-3 shadow-[var(--sh)]">
+            <div className="flex justify-between items-center flex-wrap gap-1.5 font-bold text-[0.82rem] mb-2">
               <span>Ketuk kata berikutnya</span>
               <span className="flex flex-wrap gap-1.5">
                 <button
@@ -798,153 +967,31 @@ export function GameView({
             </div>
           </div>
         ) : (
-          <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-3 shadow-[var(--sh)]">
-            <div className="flex justify-between items-center gap-2 font-bold text-[0.85rem] mb-2">
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-2.5 sm:p-3 shadow-[var(--sh)]">
+            <div className="flex justify-between items-center gap-2 font-bold text-[0.82rem] mb-2">
               <span className="truncate tabular">
                 {aS
-                  ? `Ayat ${aA}, ${sName(aS)}${
-                      loopEnabled
-                        ? ` • Ulang ${curAyahRep}/${loopPerAyah} (${curRangeRep}/${
-                            loopTotal === 0 ? '∞' : loopTotal
-                          })`
-                        : ''
-                    }`
-                  : 'Ketuk kata untuk mulai dari ayat itu'}
+                  ? `Ayat ${aA}, ${sName(aS)} • Ulang ${curAyahRep}/${repAyahText} • Putaran ${curRangeRep}/${repRangeText}`
+                  : isMemorizeMode && maskMemorize
+                    ? 'Ketuk kata untuk intip, atau tekan Putar'
+                    : 'Ketuk kata atau tekan Putar untuk mulai'}
               </span>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setLoopOpen((o) => !o)}
-                  className={`tool-btn min-h-[30px] px-2.5 py-0.5 text-[0.76rem] ${
-                    loopEnabled ? 'bg-[var(--soft)] border-[var(--p)]' : ''
-                  }`}
-                >
-                  <Icon name="refresh" className="text-[var(--p2)]" />
-                  {loopEnabled ? 'Tikrar Aktif' : 'Ulang Rentang'}
-                </button>
-                <a
-                  href={`https://quran.com/${words[0]?.s || 1}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[0.82rem] font-bold text-[var(--p2)] underline shrink-0"
-                >
-                  Quran.com
-                </a>
-              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--soft)] border border-[var(--p)] px-2 py-0.5 text-[0.74rem] font-extrabold text-[var(--p2)] shrink-0 tabular"
+              >
+                <Icon name="sliders" />
+                {speedText} • {repAyahText}
+              </button>
             </div>
 
-            {loopOpen && ayahs.length > 0 && (
-              <div className="mb-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-[0.8rem] font-extrabold cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={loopEnabled}
-                      onChange={(e) => {
-                        const on = e.target.checked;
-                        setLoopEnabled(on);
-                        setCurAyahRep(1);
-                        setCurRangeRep(1);
-                        if (on && !aPl && ayahs.length > 0) {
-                          const startIdx = Math.max(0, Math.min(loopFrom, loopTo, ayahs.length - 1));
-                          playAt(ayahs[startIdx].s, ayahs[startIdx].a, true);
-                        }
-                      }}
-                      className="w-4 h-4 accent-[var(--p)]"
-                    />
-                    Aktifkan Ulang Rentang (Tikrar)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setLoopOpen(false)}
-                    className="text-[0.76rem] font-bold text-[var(--mut)] hover:underline"
-                  >
-                    Tutup
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    aria-label="Dari ayat halaman ini"
-                    value={loopFrom}
-                    onChange={(e) => {
-                      const nextFrom = Number(e.target.value);
-                      setLoopFrom(nextFrom);
-                      if (loopTo < nextFrom) setLoopTo(nextFrom);
-                      setCurAyahRep(1);
-                      setCurRangeRep(1);
-                    }}
-                    className="q-input min-h-[36px] py-1 px-2 text-[0.78rem] font-bold"
-                  >
-                    {ayahs.map((item, idxItem) => (
-                      <option key={`f-${idxItem}`} value={idxItem}>
-                        Dari: {sName(item.s)}:{item.a}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Sampai ayat halaman ini"
-                    value={loopTo}
-                    onChange={(e) => {
-                      const nextTo = Number(e.target.value);
-                      setLoopTo(nextTo);
-                      if (loopFrom > nextTo) setLoopFrom(nextTo);
-                      setCurAyahRep(1);
-                      setCurRangeRep(1);
-                    }}
-                    className="q-input min-h-[36px] py-1 px-2 text-[0.78rem] font-bold"
-                  >
-                    {ayahs.map((item, idxItem) =>
-                      idxItem >= loopFrom ? (
-                        <option key={`t-${idxItem}`} value={idxItem}>
-                          Sampai: {sName(item.s)}:{item.a}
-                        </option>
-                      ) : null,
-                    )}
-                  </select>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[0.74rem]">
-                  <div className="flex items-center gap-1">
-                    <span className="font-bold text-[var(--mut)]">Ayat:</span>
-                    {([1, 2, 3, 5] as const).map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setLoopPerAyah(n)}
-                        className={`q-chip min-h-[28px] px-2 py-0 text-[0.74rem] tabular ${
-                          loopPerAyah === n ? 'on' : ''
-                        }`}
-                      >
-                        {n}x
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="font-bold text-[var(--mut)]">Rentang:</span>
-                    {([0, 3, 5] as const).map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setLoopTotal(n)}
-                        className={`q-chip min-h-[28px] px-2 py-0 text-[0.74rem] tabular ${
-                          loopTotal === n ? 'on' : ''
-                        }`}
-                      >
-                        {n === 0 ? '∞' : `${n}x`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => stepAudio(-1)}
                 aria-label="Ayat sebelumnya"
-                className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)]"
+                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)]"
               >
                 <Icon name="back" />
               </button>
@@ -952,7 +999,7 @@ export function GameView({
                 type="button"
                 onClick={toggleMainAudio}
                 aria-label="Putar atau jeda"
-                className="q-btn w-[50px] h-[50px] min-h-[50px] p-0 rounded-full text-[1.4rem] shrink-0"
+                className="q-btn w-[48px] h-[48px] min-h-[48px] p-0 rounded-full text-[1.35rem] shrink-0"
               >
                 <Icon name={aPl ? 'pause' : 'play'} />
               </button>
@@ -960,7 +1007,7 @@ export function GameView({
                 type="button"
                 onClick={() => stepAudio(1)}
                 aria-label="Ayat berikutnya"
-                className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)]"
+                className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl bg-[var(--card)] border-2 border-[var(--line)]"
               >
                 <Icon name="back" className="-scale-x-100" />
               </button>
@@ -974,7 +1021,7 @@ export function GameView({
                     playAt(aS, aA, aChRef.current, nextQari);
                   }
                 }}
-                className="q-input flex-1 min-w-0"
+                className="q-input flex-1 min-w-0 min-h-[42px] py-1.5 px-2.5 text-[0.85rem]"
               >
                 {QARI.map(([id, name, note]) => (
                   <option key={id} value={id}>
@@ -986,22 +1033,33 @@ export function GameView({
             </div>
 
             {audioErr && (
-              <div className="mt-2.5 rounded-xl px-3 py-2.5 text-[0.85rem] bg-[color-mix(in_srgb,var(--pink)_12%,transparent)]">
-                Audio tidak bisa dimuat di sini. Dengarkan murottal halaman ini di{' '}
-                <a
-                  href={`https://quran.com/${words[0]?.s || 1}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--p2)] font-bold underline"
-                >
-                  Quran.com
-                </a>
-                .
+              <div className="mt-2 rounded-xl px-3 py-2 text-[0.82rem] bg-[color-mix(in_srgb,var(--pink)_12%,transparent)]">
+                Audio tidak dapat dimuat saat ini. Periksa koneksi internet Anda atau coba pilih
+                qari lain.
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Pengaturan Pemutaran Modal */}
+      <PlaybackSettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        currentPage={pg}
+        currentSurah={aS || currentPageSurah}
+        currentJuz={juz}
+        currentAyah={aA || currentPageAyah}
+        initialConfig={{
+          rangeStart,
+          rangeEnd,
+          qari,
+          playbackRate,
+          repeatPerAyah,
+          repeatRange,
+        }}
+        onApplyAndPlay={handleApplySettingsAndPlay}
+      />
 
       {/* End / Game Over Overlay */}
       {overlay && (

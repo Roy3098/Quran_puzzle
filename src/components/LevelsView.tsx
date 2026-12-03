@@ -1,4 +1,4 @@
-import type { LevelsContext, ProgressStore } from '../types';
+import type { LearnMode, LevelsContext, ProgressStore } from '../types';
 import { AR, Q, SP, juzSur, rng, sName } from '../utils/quran';
 import { doneCount } from '../utils/storage';
 import { Icon } from './Icons';
@@ -6,12 +6,12 @@ import { Icon } from './Icons';
 interface LevelsViewProps {
   st: ProgressStore;
   ctx: LevelsContext;
-  learnRead: boolean;
+  learnMode: LearnMode;
   onBack: () => void;
-  onPlayPage: (page: number, read: boolean, origin: 'levels') => void;
+  onPlayPage: (page: number, lm: LearnMode, origin: 'levels') => void;
 }
 
-export function LevelsView({ st, ctx, learnRead, onBack, onPlayPage }: LevelsViewProps) {
+export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsViewProps) {
   const surahsInView = ctx.juz ? juzSur(ctx.juz) : ctx.surah ? [ctx.surah] : [];
 
   return (
@@ -26,8 +26,10 @@ export function LevelsView({ st, ctx, learnRead, onBack, onPlayPage }: LevelsVie
           <Icon name="back" />
         </button>
         <div>
-          <h2 className="text-[1.45rem] font-extrabold leading-tight">{ctx.title}</h2>
-          <p className="text-[0.88rem] text-[var(--mut)]">{ctx.sub}</p>
+          <h2 className="text-[1.4rem] sm:text-[1.45rem] font-extrabold leading-tight">
+            {ctx.title}
+          </h2>
+          <p className="text-[0.85rem] text-[var(--mut)]">{ctx.sub}</p>
         </div>
       </div>
 
@@ -35,7 +37,7 @@ export function LevelsView({ st, ctx, learnRead, onBack, onPlayPage }: LevelsVie
         <h3 className="text-[1.02rem] font-bold mb-2.5">
           {ctx.juz ? `Surat dalam Juz ${ctx.juz}` : 'Surat'}
         </h3>
-        <div className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(255px,1fr))]">
+        <div className="grid gap-2.5 grid-cols-1 min-[520px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
           {surahsInView.map((s) => {
             const first = Math.max(SP[s][0], ctx.pages[0]);
             const last = Math.min(SP[s][1], ctx.pages[ctx.pages.length - 1]);
@@ -45,7 +47,7 @@ export function LevelsView({ st, ctx, learnRead, onBack, onPlayPage }: LevelsVie
               <button
                 key={s}
                 type="button"
-                onClick={() => onPlayPage(first, learnRead, 'levels')}
+                onClick={() => onPlayPage(first, learnMode, 'levels')}
                 className={`flex items-center gap-3 text-left w-full border rounded-2xl px-3.5 py-3 min-h-[62px] transition-colors ${
                   isOk
                     ? 'is-ok border-[var(--p)] bg-[var(--soft)]'

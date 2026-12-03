@@ -1,38 +1,36 @@
 import { useState } from 'react';
-import type { BrowseMode, LevelsContext, ProgressStore } from '../types';
+import type { BrowseMode, LearnMode, LevelsContext, ProgressStore } from '../types';
 import { AR, JP, PSU, Q, SP, juzSur, rng, sName } from '../utils/quran';
 import { doneCount } from '../utils/storage';
 import { Icon } from './Icons';
 
 interface LearnViewProps {
   st: ProgressStore;
-  learnRead: boolean;
+  learnMode: LearnMode;
   mode: BrowseMode;
   filterJuz: number;
   filterSurah: number;
-  onChangeLearnRead: (read: boolean) => void;
+  onChangeLearnMode: (mode: LearnMode) => void;
   onChangeMode: (m: BrowseMode) => void;
   onChangeFilterJuz: (j: number) => void;
   onChangeFilterSurah: (s: number) => void;
   onOpenLevels: (ctx: LevelsContext) => void;
-  onPlayPage: (page: number, read: boolean, origin: 'quran' | 'levels') => void;
-  onOpenTikrar: () => void;
+  onPlayPage: (page: number, lm: LearnMode, origin: 'quran' | 'levels') => void;
   onToast: (msg: string) => void;
 }
 
 export function LearnView({
   st,
-  learnRead,
+  learnMode,
   mode,
   filterJuz,
   filterSurah,
-  onChangeLearnRead,
+  onChangeLearnMode,
   onChangeMode,
   onChangeFilterJuz,
   onChangeFilterSurah,
   onOpenLevels,
   onPlayPage,
-  onOpenTikrar,
   onToast,
 }: LearnViewProps) {
   const [jumpValue, setJumpValue] = useState('');
@@ -40,7 +38,7 @@ export function LearnView({
   const handleJump = () => {
     const p = Math.floor(Number(jumpValue));
     if (p >= 1 && p <= 604) {
-      onPlayPage(p, learnRead, 'quran');
+      onPlayPage(p, learnMode, 'quran');
     } else {
       onToast('Isi nomor halaman 1–604');
     }
@@ -54,41 +52,56 @@ export function LearnView({
     ? [filterJuz]
     : Array.from({ length: 30 }, (_, i) => i + 1);
 
+  const jumpLabel =
+    learnMode === 'test' ? 'Main' : learnMode === 'read' ? 'Baca' : 'Hafal';
+  const jumpIcon =
+    learnMode === 'test' ? 'play' : learnMode === 'read' ? 'quran' : 'refresh';
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5 sm:gap-4">
       <div>
-        <h2 className="text-[1.5rem] font-extrabold">My Quran</h2>
-        <p className="text-[0.88rem] text-[var(--mut)] mt-0.5">
-          Pilih lewat daftar juz, surat, atau langsung halaman mushaf.
+        <h2 className="text-[1.38rem] sm:text-[1.5rem] font-extrabold">My Quran</h2>
+        <p className="text-[0.84rem] sm:text-[0.88rem] text-[var(--mut)] mt-0.5">
+          Pilih mode, lalu buka lewat daftar juz, surat, atau halaman mushaf.
         </p>
       </div>
 
-      {/* Pilihan mode hanya di halaman depan My Quran */}
+      {/* Pilihan mode di My Quran: Tes hafalan | Baca dan dengar | Menghafal */}
       <div className="q-tabs" role="tablist" aria-label="Mode belajar">
         <button
           type="button"
           role="tab"
-          aria-selected={!learnRead}
-          className={`q-tab ${!learnRead ? 'on' : ''}`}
-          onClick={() => onChangeLearnRead(false)}
+          aria-selected={learnMode === 'test'}
+          className={`q-tab text-[0.72rem] sm:text-[0.88rem] ${learnMode === 'test' ? 'on' : ''}`}
+          onClick={() => onChangeLearnMode('test')}
         >
-          <Icon name="target" />
+          <Icon name="target" className="hidden min-[400px]:inline-block" />
           Tes hafalan
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={learnRead}
-          className={`q-tab ${learnRead ? 'on' : ''}`}
-          onClick={() => onChangeLearnRead(true)}
+          aria-selected={learnMode === 'read'}
+          className={`q-tab text-[0.72rem] sm:text-[0.88rem] ${learnMode === 'read' ? 'on' : ''}`}
+          onClick={() => onChangeLearnMode('read')}
         >
-          <Icon name="headset" />
+          <Icon name="headset" className="hidden min-[400px]:inline-block" />
           Baca dan dengar
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={learnMode === 'memorize'}
+          className={`q-tab text-[0.72rem] sm:text-[0.88rem] ${learnMode === 'memorize' ? 'on' : ''}`}
+          onClick={() => onChangeLearnMode('memorize')}
+        >
+          <Icon name="refresh" className="hidden min-[400px]:inline-block" />
+          Menghafal
         </button>
       </div>
 
       <form
-        className="flex gap-2.5 items-center"
+        className="flex gap-2 items-center"
         onSubmit={(e) => {
           e.preventDefault();
           handleJump();
@@ -105,31 +118,10 @@ export function LearnView({
           aria-label="Nomor halaman mushaf 1 sampai 604"
         />
         <button type="submit" className="q-btn shrink-0">
-          <Icon name={learnRead ? 'quran' : 'play'} />
-          {learnRead ? 'Baca' : 'Main'}
+          <Icon name={jumpIcon} />
+          {jumpLabel}
         </button>
       </form>
-
-      {/* Fitur Hafalan Audio Berulang (Tikrar) per Rentang Ayat */}
-      <button
-        type="button"
-        onClick={onOpenTikrar}
-        className="q-card w-full text-left flex items-center gap-3.5 py-3 px-4 hover:border-[var(--p)] transition-colors"
-        style={{ background: 'linear-gradient(155deg, var(--soft), var(--card) 75%)' }}
-      >
-        <span className="grid place-items-center w-11 h-11 rounded-2xl bg-[var(--deep)] text-[var(--acc)] text-[1.3rem] shrink-0">
-          <Icon name="refresh" />
-        </span>
-        <span className="flex-1 min-w-0">
-          <b className="block text-[0.98rem] font-extrabold">Hafal Audio Berulang (Tikrar)</b>
-          <span className="block text-[0.8rem] text-[var(--mut)] mt-0.5">
-            Pilih surat & rentang ayat untuk diputar berulang kali saat menghafal.
-          </span>
-        </span>
-        <span className="text-[var(--p2)] shrink-0">
-          <Icon name="chevronright" />
-        </span>
-      </button>
 
       {/* Tiga tab: Juz, Surat, Halaman */}
       <div className="q-tabs" role="tablist" aria-label="Tampilan daftar Al-Qur’an">
@@ -167,7 +159,7 @@ export function LearnView({
 
       {/* Tab Juz -> pilih Juz -> pilih Surat -> langsung masuk mushaf */}
       {mode === 'juz' && (
-        <div className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(255px,1fr))]">
+        <div className="grid gap-2.5 grid-cols-1 min-[520px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
           {JP.map((ps, i) => {
             const j = i + 1;
             const d = doneCount(st, ps);
@@ -180,7 +172,7 @@ export function LearnView({
                 onClick={() =>
                   onOpenLevels({
                     title: `Juz ${j}`,
-                    sub: `Pilih surat untuk langsung membuka mushaf`,
+                    sub: 'Pilih surat untuk langsung membuka mushaf',
                     juz: j,
                     pages: ps,
                   })
@@ -218,7 +210,7 @@ export function LearnView({
 
       {/* Tab Surat -> pilih Surat -> langsung masuk ke mushaf tanpa pilih halaman */}
       {mode === 'surah' && (
-        <div className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(255px,1fr))]">
+        <div className="grid gap-2.5 grid-cols-1 min-[520px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
           {Q.map(([, ayahs], i) => {
             const s = i + 1;
             const [a, b] = SP[s];
@@ -228,7 +220,7 @@ export function LearnView({
               <button
                 key={s}
                 type="button"
-                onClick={() => onPlayPage(a, learnRead, 'quran')}
+                onClick={() => onPlayPage(a, learnMode, 'quran')}
                 className={`flex items-center gap-3 text-left w-full border rounded-2xl px-3.5 py-3 min-h-[60px] transition-colors ${
                   isOk
                     ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
@@ -312,7 +304,7 @@ export function LearnView({
                     {d}/{ps.length} halaman
                   </span>
                 </div>
-                <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(86px,1fr))]">
+                <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(82px,1fr))]">
                   {ps.map((p) => {
                     const ss = PSU[p];
                     const isDone = Boolean(st[p]);
@@ -320,7 +312,7 @@ export function LearnView({
                       <button
                         key={p}
                         type="button"
-                        onClick={() => onPlayPage(p, learnRead, 'quran')}
+                        onClick={() => onPlayPage(p, learnMode, 'quran')}
                         className={`relative border rounded-[14px] py-2.5 px-1.5 text-center min-h-[58px] transition-colors ${
                           isDone
                             ? 'bg-[var(--soft)] border-[var(--p)]'
@@ -347,7 +339,7 @@ export function LearnView({
         </div>
       )}
 
-      <p className="text-[0.86rem] text-[var(--mut)] mt-2">
+      <p className="text-[0.82rem] sm:text-[0.86rem] text-[var(--mut)] mt-2">
         Isi tiap halaman mengikuti data halaman Tanzil (604 halaman, 15 baris, halaman 1–2 lebih
         pendek). Pemenggalan baris diperkirakan, belum identik dengan cetakan. Teks Al-Qur’an:
         Tanzil Project (tanzil.net), CC BY 3.0, tanpa perubahan.

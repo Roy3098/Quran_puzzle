@@ -291,6 +291,16 @@ export function Icon({
             <path d="M19 8v6M16 11h6" />
           </>
         );
+      case 'close':
+        return <path d="M6 6l12 12M18 6L6 18" />;
+      case 'sliders':
+        return (
+          <>
+            <path d="M4 7h16M4 17h16" />
+            <circle cx="9" cy="7" r="2.2" fill="var(--card)" />
+            <circle cx="15" cy="17" r="2.2" fill="var(--card)" />
+          </>
+        );
     }
   };
 

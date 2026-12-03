@@ -188,6 +188,13 @@ export const pageAyahs = (p: number): AyahRef[] => {
   return ALL.slice(start, end);
 };
 
+export const pageOfAyah = (s: number, a: number): number => {
+  const o = ord(s, a);
+  let p = 1;
+  while (p < 604 && PS[p] <= o) p++;
+  return p;
+};
+
 export const snm = (p: number): string => AR[ALL[PS[p - 1] - 1].s - 1];
 
 export const juzSur = (j: number): number[] => {

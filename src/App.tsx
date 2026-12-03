@@ -9,7 +9,6 @@ import { LearnView } from './components/LearnView';
 import { LevelsView } from './components/LevelsView';
 import { MiniGamesView } from './components/MiniGamesView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
-import { TikrarView } from './components/TikrarView';
 import { auth } from './firebase';
 import {
   createMemorizationProject,
@@ -34,6 +33,7 @@ import type {
   DailyLog,
   FriendRequest,
   IconName,
+  LearnMode,
   LevelsContext,
   MemorizationProject,
   NavTab,
@@ -41,7 +41,7 @@ import type {
   ProgressStore,
   PublicUserProfile,
 } from './types';
-import { PSU, QARI } from './utils/quran';
+import { QARI } from './utils/quran';
 import {
   AVS,
   BADGES,
@@ -93,10 +93,14 @@ export default function App() {
   const [levelsCtx, setLevelsCtx] = useState<LevelsContext | null>(null);
   const [filterJuz, setFilterJuz] = useState(0);
   const [filterSurah, setFilterSurah] = useState(0);
-  const [showTikrar, setShowTikrar] = useState(false);
+  const [learnMode, setLearnMode] = useState<LearnMode>(() => {
+    const saved = loadLS<string>('sa4_lm', '');
+    if (saved === 'test' || saved === 'read' || saved === 'memorize') return saved;
+    return st.rd ? 'read' : 'test';
+  });
   const [activeGame, setActiveGame] = useState<{
     page: number;
-    readMode: boolean;
+    learnMode: LearnMode;
     returnTo: 'home' | 'quran' | 'levels' | 'profile';
   } | null>(null);
 
@@ -186,6 +190,10 @@ export default function App() {
         stRef.current = nextSt;
         setProfile(nextP);
         setSt(nextSt);
+        setLearnMode((prev) => {
+          if (!nextSt.rd) return 'test';
+          return prev === 'memorize' ? 'memorize' : 'read';
+        });
         setCloudReady(true);
       });
 
@@ -228,7 +236,16 @@ export default function App() {
 
   const browseMode: BrowseMode =
     st.mode === 'juz' || st.mode === 'surah' || st.mode === 'page' ? st.mode : 'juz';
-  const learnRead = Boolean(st.rd);
+
+  const handleChangeLearnMode = (mode: LearnMode) => {
+    setLearnMode(mode);
+    try {
+      localStorage.setItem('sa4_lm', JSON.stringify(mode));
+    } catch {
+      // Ignore storage errors
+    }
+    handleUpdateSt((prev) => ({ ...prev, rd: mode !== 'test' }));
+  };
 
   const handleNavigate = (nextTab: NavTab, section?: ProfileSection) => {
     setTab(nextTab);
@@ -241,10 +258,10 @@ export default function App() {
 
   const handlePlayPage = (
     page: number,
-    read: boolean,
+    lm: LearnMode,
     returnTo: 'home' | 'quran' | 'levels' | 'profile',
   ) => {
-    setActiveGame({ page, readMode: read, returnTo });
+    setActiveGame({ page, learnMode: lm, returnTo });
   };
 
   const handleRecordProgress = useCallback(
@@ -452,19 +469,7 @@ export default function App() {
 
   return (
     <>
-      {showTikrar ? (
-        <TikrarView
-          initialSurah={profile.last >= 1 && profile.last <= 604 ? PSU[profile.last][0] : 1}
-          qari={profile.rq}
-          fontScale={profile.fs}
-          onChangeQari={(rq) => handleUpdateProfile({ rq })}
-          onToast={showToast}
-          onExit={() => {
-            setShowTikrar(false);
-            window.scrollTo(0, 0);
-          }}
-        />
-      ) : !activeGame ? (
+      {!activeGame ? (
         <div className="app-shell">
           <aside className="app-nav" aria-label="Navigasi utama">
             <div className="brand-lockup sidebar-brand">
@@ -565,7 +570,7 @@ export default function App() {
                   profile={profile}
                   log={log}
                   projectsCount={projects.length}
-                  onStartPage={(p) => handlePlayPage(p, false, 'home')}
+                  onStartPage={(p) => handlePlayPage(p, 'test', 'home')}
                   onOpenProjects={() => handleNavigate('profile', 'projects')}
                 />
               )}
@@ -573,11 +578,11 @@ export default function App() {
               {tab === 'quran' && !levelsCtx && (
                 <LearnView
                   st={st}
-                  learnRead={learnRead}
+                  learnMode={learnMode}
                   mode={browseMode}
                   filterJuz={filterJuz}
                   filterSurah={filterSurah}
-                  onChangeLearnRead={(rd) => handleUpdateSt((prev) => ({ ...prev, rd }))}
+                  onChangeLearnMode={handleChangeLearnMode}
                   onChangeMode={(mode) => handleUpdateSt((prev) => ({ ...prev, mode }))}
                   onChangeFilterJuz={setFilterJuz}
                   onChangeFilterSurah={setFilterSurah}
@@ -586,7 +591,6 @@ export default function App() {
                     window.scrollTo(0, 0);
                   }}
                   onPlayPage={handlePlayPage}
-                  onOpenTikrar={() => setShowTikrar(true)}
                   onToast={showToast}
                 />
               )}
@@ -595,13 +599,13 @@ export default function App() {
                 <LevelsView
                   st={st}
                   ctx={levelsCtx}
-                  learnRead={learnRead}
+                  learnMode={learnMode}
                   onBack={() => {
                     setLevelsCtx(null);
                     setTab('quran');
                     window.scrollTo(0, 0);
                   }}
-                  onPlayPage={(p, rd, origin) => handlePlayPage(p, rd, origin)}
+                  onPlayPage={(p, lm, origin) => handlePlayPage(p, lm, origin)}
                 />
               )}
 
@@ -685,7 +689,7 @@ export default function App() {
                     if (!authUser) return;
                     await deleteMemorizationProject(authUser.uid, projectId);
                   }}
-                  onOpenPage={(p) => handlePlayPage(p, learnRead, 'profile')}
+                  onOpenPage={(p) => handlePlayPage(p, learnMode, 'profile')}
                   onSignOut={handleSignOut}
                   onOpenAuth={() => setShowAuthModal(true)}
                   onToast={showToast}
@@ -697,7 +701,7 @@ export default function App() {
       ) : (
         <GameView
           initialPage={activeGame.page}
-          readMode={activeGame.readMode}
+          learnMode={activeGame.learnMode}
           qari={profile.rq}
           fontScale={profile.fs}
           soundEnabled={profile.sound}

@@ -2,6 +2,8 @@ export type NavTab = 'home' | 'quran' | 'games' | 'compete' | 'profile';
 
 export type BrowseMode = 'juz' | 'surah' | 'page';
 
+export type LearnMode = 'test' | 'read' | 'memorize';
+
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export type AvatarId =
@@ -51,7 +53,9 @@ export type IconName =
   | 'mail'
   | 'key'
   | 'gamepad'
-  | 'userplus';
+  | 'userplus'
+  | 'close'
+  | 'sliders';
 
 export interface Profile {
   name: string;
