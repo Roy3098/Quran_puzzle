@@ -12,6 +12,7 @@ import {
 import { auth, googleProvider } from '../firebase';
 import type { InitialRegistrationPrefs } from '../services/firestoreSync';
 import { Icon } from './Icons';
+import { PWAInstallButton } from './PWAInstallButton';
 
 type AuthTab = 'login' | 'register' | 'reset';
 
@@ -221,17 +222,16 @@ export function AuthView({
 
   if (unverifiedUser) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-4 bg-[var(--bg)]">
+      <div className="min-h-dvh flex items-center justify-center p-4">
         <div className="max-w-md w-full flex flex-col gap-4">
-          <div className="q-hero flex-col text-center gap-2 py-7">
-            <span className="grid place-items-center w-14 h-14 rounded-2xl bg-white/20 text-[#ffd447] text-[1.7rem]">
+          <div className="text-center flex flex-col items-center gap-2 pt-2">
+            <span className="grid place-items-center w-14 h-14 rounded-[20px] bg-[var(--card)] text-[#4a9be0] text-[1.7rem] shadow-[0_5px_0_rgba(19,42,62,0.12)]">
               <Icon name="mail" />
             </span>
-            <h1 className="text-[1.5rem] font-extrabold">Verifikasi Email Anda</h1>
-            <p className="text-[0.9rem] opacity-90">
-              Kami telah mengirim tautan verifikasi ke{' '}
-              <strong className="font-bold">{unverifiedUser.email}</strong>.
-            </p>
+            <h1 className="ac-logo-text text-[1.9rem] sm:text-[2.1rem]">Verifikasi Email</h1>
+            <span className="ac-tag-badge max-w-full truncate">
+              {unverifiedUser.email}
+            </span>
           </div>
 
           <div className="q-card flex flex-col gap-3">
@@ -289,31 +289,21 @@ export function AuthView({
   return (
     <div className="min-h-dvh flex items-center justify-center p-4">
       <div className="max-w-md w-full flex flex-col gap-4 my-4">
-        <div className="q-hero">
-          <div className="flex items-center gap-3.5 sm:contents">
+        <div className="flex flex-col items-center text-center gap-1.5 pt-1">
+          <div className="flex items-center justify-center gap-3">
             <img
               src="/assets/aistudio/file_00000000ab5c8207baa6ab5aeafbf4b2_69861762.png"
               alt="Logo Quran Puzzle"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-contain bg-[#fbf8ef] p-1 shrink-0 shadow-md"
+              className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-[20px] object-contain bg-[#fbf8ef] p-1 shrink-0 shadow-[0_5px_0_rgba(19,42,62,0.16)] border-2 border-white"
             />
-            <div className="min-w-0 sm:hidden">
-              <h1 className="text-[1.42rem] font-extrabold leading-tight">Quran Puzzle</h1>
-              <p className="text-[0.8rem] font-bold text-[var(--acc)] mt-0.5">
-                Piece by Piece, Verse by Verse.
-              </p>
+            <div className="text-left">
+              <h1 className="ac-logo-text text-[2.05rem] sm:text-[2.35rem]">Quran Puzzle</h1>
+              <span className="ac-tag-badge mt-1">Piece by Piece, Verse by Verse.</span>
             </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="hidden sm:block text-[1.55rem] font-extrabold leading-tight">
-              Quran Puzzle
-            </h1>
-            <p className="hidden sm:block text-[0.82rem] font-bold text-[var(--acc)] mt-0.5 mb-1">
-              Piece by Piece, Verse by Verse.
-            </p>
-            <p className="text-[0.84rem] sm:text-[0.86rem] opacity-90 m-0 leading-relaxed">
-              Simpan progres hafalan mushaf, proyek target, dan statistik per akun Anda.
-            </p>
-          </div>
+          <p className="text-[0.84rem] font-bold text-[var(--ink)]/90 mt-1.5 px-3 py-1 rounded-full bg-white/55 dark:bg-black/25 backdrop-blur-xs">
+            Simpan progres hafalan mushaf, proyek target, &amp; statistik akun.
+          </p>
         </div>
 
         <div className="q-card flex flex-col gap-4">
@@ -602,11 +592,15 @@ export function AuthView({
           <button
             type="button"
             onClick={onContinueAsGuest}
-            className="text-center text-[0.85rem] font-bold text-[var(--mut)] hover:text-[var(--ink)] py-2"
+            className="q-btn alt w-full text-white"
           >
-            Lanjutkan tanpa akun (tersimpan lokal di perangkat ini)
+            Lanjutkan tanpa akun (tersimpan lokal)
           </button>
         )}
+
+        <div className="flex justify-center">
+          <PWAInstallButton compact />
+        </div>
       </div>
     </div>
   );

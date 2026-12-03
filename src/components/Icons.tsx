@@ -309,6 +309,56 @@ export function Icon({
             <path d="M13 19l3.5-9L20 19M14.2 16.5h4.6" />
           </>
         );
+      case 'download':
+        return (
+          <>
+            <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" />
+            <path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17" />
+          </>
+        );
+      case 'info':
+        return (
+          <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 16v-4.5M12 8.2h.01" />
+          </>
+        );
+      case 'wifioff':
+        return (
+          <>
+            <path d="M3 3l18 18" />
+            <path d="M10.7 10.7a7 7 0 0 0-5.2 2.2M16.5 11.4a9.8 9.8 0 0 1 2 1.5" />
+            <path d="M1.5 8.5a15.2 15.2 0 0 1 6.7-3.3M11.7 5a15.3 15.3 0 0 1 10.8 3.5" />
+            <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+            <circle cx="12" cy="19.5" r="0.8" fill="currentColor" />
+          </>
+        );
+      case 'smartphone':
+        return (
+          <>
+            <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+            <path d="M10.5 18h3" />
+          </>
+        );
+      case 'volume':
+        return (
+          <>
+            <path d="M11 5L6 9H3v6h3l5 4z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+          </>
+        );
+      case 'volumeoff':
+        return (
+          <>
+            <path d="M11 5L6 9H3v6h3l5 4z" />
+            <path d="M22 9l-6 6M16 9l6 6" />
+          </>
+        );
+      case 'puzzle':
+        return (
+          <path d="M19 10V7a2 2 0 0 0-2-2h-3a2.5 2.5 0 0 0-5 0H6a2 2 0 0 0-2 2v3a2.5 2.5 0 0 1 0 5v3a2 2 0 0 0 2 2h3a2.5 2.5 0 0 1 5 0h3a2 2 0 0 0 2-2v-3a2.5 2.5 0 0 0 0-5z" />
+        );
     }
   };
 

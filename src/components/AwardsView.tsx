@@ -9,16 +9,16 @@ interface AwardsViewProps {
 }
 
 const BADGE_COLORS = [
-  '#10b981',
-  '#ff7a45',
-  '#2f95ff',
+  '#7cb518',
+  '#ff7a00',
+  '#4a9be0',
   '#8b5cf6',
-  '#06b6d4',
-  '#f45372',
-  '#ffb72b',
   '#0ea5e9',
-  '#22c55e',
+  '#e5484d',
+  '#f5b800',
+  '#528807',
   '#f59e0b',
+  '#2f78b8',
 ];
 
 export function AwardsView({ st, profile, log }: AwardsViewProps) {
@@ -29,7 +29,7 @@ export function AwardsView({ st, profile, log }: AwardsViewProps) {
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-[1.5rem] font-extrabold">Pencapaian</h2>
-        <p className="text-[0.88rem] text-[var(--mut)] mt-0.5 tabular">
+        <p className="text-[0.88rem] font-semibold text-[var(--ink)]/75 mt-0.5 tabular">
           {unlockedCount} dari {BADGES.length} terbuka. Terus belajar untuk membuka lencana
           berikutnya.
         </p>
@@ -43,13 +43,12 @@ export function AwardsView({ st, profile, log }: AwardsViewProps) {
             <div
               key={b.id}
               className={`q-card text-center py-4 px-3 flex flex-col items-center gap-1 ${
-                unlocked ? '' : 'opacity-70'
+                unlocked ? 'ring-2 ring-[var(--p)]/45' : 'grayscale opacity-70'
               }`}
               style={
                 unlocked
                   ? {
-                      borderColor: `color-mix(in srgb, ${color} 45%, var(--line))`,
-                      background: `linear-gradient(180deg, color-mix(in srgb, ${color} 10%, var(--card)) 0%, var(--card) 65%)`,
+                      background: `linear-gradient(180deg, color-mix(in srgb, ${color} 12%, var(--card)) 0%, var(--card) 68%)`,
                     }
                   : undefined
               }

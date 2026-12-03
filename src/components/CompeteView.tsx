@@ -137,7 +137,7 @@ export function CompeteView({
           <p className="text-[0.86rem] sm:text-[0.88rem] opacity-90 sm:mt-0.5 mb-1.5 leading-relaxed">
             Fastabiqul khairat — berlomba dalam kebaikan menghafal Al-Qur’an bersama teman.
           </p>
-          <p className="text-[0.78rem] sm:text-[0.82rem] font-bold text-[var(--acc)] m-0 tabular">
+          <p className="text-[0.78rem] sm:text-[0.82rem] font-extrabold text-[#fff3b0] m-0 tabular">
             {myRank ? `Peringkat Anda #${myRank}` : 'Aktifkan profil publik untuk masuk peringkat'} ·{' '}
             {acceptedFriendUids.size} teman terhubung
             {incomingRequests.length > 0 ? ` · ${incomingRequests.length} permintaan masuk` : ''}
@@ -211,7 +211,7 @@ export function CompeteView({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               {rankedUsers.map((u, idx) => {
                 const rank = idx + 1;
                 const isMe = u.uid === currentUid;
@@ -221,20 +221,20 @@ export function CompeteView({
                 return (
                   <div
                     key={u.uid}
-                    className={`q-card p-3.5 sm:px-4 sm:py-3.5 ${
-                      isMe ? 'border-[var(--p)] bg-[var(--soft)]' : ''
+                    className={`q-card p-3 sm:px-4 sm:py-3.5 ${
+                      isMe ? 'ring-2 ring-[#7cb518] bg-[var(--soft)]' : ''
                     }`}
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3">
                       <span
                         className={`grid place-items-center w-8 h-8 rounded-xl font-extrabold text-[0.85rem] tabular shrink-0 ${
                           rank === 1
-                            ? 'bg-[#ffb72b] text-[#132a3e] shadow-xs'
+                            ? 'bg-[#ffd23f] text-[#27403a] shadow-xs'
                             : rank === 2
-                              ? 'bg-[#2f95ff] text-white shadow-xs'
+                              ? 'bg-[#4a9be0] text-white shadow-xs'
                               : rank === 3
-                                ? 'bg-[#ff7a45] text-white shadow-xs'
-                                : 'bg-[var(--bg)] text-[var(--mut)] border border-[var(--line)]'
+                                ? 'bg-[#ff7a00] text-white shadow-xs'
+                                : 'bg-[var(--soft)] text-[var(--mut)]'
                         }`}
                       >
                         #{rank}

@@ -15,7 +15,7 @@ interface LearnViewProps {
   onChangeFilterJuz: (j: number) => void;
   onChangeFilterSurah: (s: number) => void;
   onOpenLevels: (ctx: LevelsContext) => void;
-  onPlayPage: (page: number, lm: LearnMode, origin: 'quran' | 'levels') => void;
+  onPlayPage: (page: number, lm: LearnMode, origin: 'quran' | 'levels', startSurah?: number) => void;
   onToast: (msg: string) => void;
 }
 
@@ -67,44 +67,82 @@ export function LearnView({
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4">
       <div>
-        <h2 className="text-[1.42rem] sm:text-[1.55rem] font-extrabold">My Quran</h2>
-        <p className="text-[0.84rem] sm:text-[0.88rem] text-[var(--mut)] mt-0.5">{modeHint}</p>
+        <h2 className="text-[1.5rem] sm:text-[1.65rem] font-extrabold">My Quran</h2>
+        <p className="text-[0.84rem] sm:text-[0.88rem] font-semibold text-[var(--ink)]/75 mt-0.5">
+          {modeHint}
+        </p>
       </div>
 
-      {/* Pilihan mode di My Quran: Tes hafalan | Baca dan dengar | Menghafal */}
-      <div className="q-tabs" role="tablist" aria-label="Mode belajar">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={learnMode === 'test'}
-          className={`q-tab text-[0.74rem] sm:text-[0.86rem] ${learnMode === 'test' ? 'on' : ''}`}
-          onClick={() => onChangeLearnMode('test')}
-        >
-          <Icon name="target" className="hidden min-[400px]:inline-block text-[var(--p)]" />
-          Tes hafalan
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={learnMode === 'read'}
-          className={`q-tab text-[0.74rem] sm:text-[0.86rem] ${learnMode === 'read' ? 'on' : ''}`}
-          onClick={() => onChangeLearnMode('read')}
-        >
-          <Icon name="headset" className="hidden min-[400px]:inline-block text-[var(--sky)]" />
-          Baca &amp; dengar
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={learnMode === 'memorize'}
-          className={`q-tab text-[0.74rem] sm:text-[0.86rem] ${
-            learnMode === 'memorize' ? 'on' : ''
-          }`}
-          onClick={() => onChangeLearnMode('memorize')}
-        >
-          <Icon name="refresh" className="hidden min-[400px]:inline-block text-[var(--grape)]" />
-          Menghafal
-        </button>
+      {/* Pemisahan jelas antara Tes Hafalan (Latihan Uji) dengan Baca & Menghafal (Mushaf & Audio) */}
+      <div
+        className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-3"
+        role="tablist"
+        aria-label="Mode belajar"
+      >
+        <div className="rounded-[22px] bg-[var(--card)] p-2 shadow-[var(--sh)] flex flex-col gap-1.5">
+          <span className="px-2 pt-0.5 text-[0.68rem] font-extrabold uppercase tracking-wider text-[var(--p2)]">
+            Latihan Uji
+          </span>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={learnMode === 'test'}
+            className={`w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-[16px] font-[var(--hd)] text-[0.9rem] transition-all ${
+              learnMode === 'test'
+                ? 'bg-gradient-to-b from-[#68a50f] to-[#528807] text-white font-extrabold shadow-[0_3px_0_#3c6704]'
+                : 'bg-[var(--soft)]/65 text-[var(--ink)] font-bold hover:bg-[var(--soft)]'
+            }`}
+            onClick={() => onChangeLearnMode('test')}
+          >
+            <Icon
+              name="puzzle"
+              className={learnMode === 'test' ? 'text-white' : 'text-[var(--p2)]'}
+            />
+            <span>Tes Hafalan</span>
+          </button>
+        </div>
+
+        <div className="rounded-[22px] bg-[var(--card)] p-2 shadow-[var(--sh)] flex flex-col gap-1.5">
+          <span className="px-2 pt-0.5 text-[0.68rem] font-extrabold uppercase tracking-wider text-[#2f78b8] dark:text-[#7cc4ff]">
+            Mushaf &amp; Audio
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={learnMode === 'read'}
+              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[16px] font-[var(--hd)] text-[0.82rem] sm:text-[0.88rem] whitespace-nowrap transition-all ${
+                learnMode === 'read'
+                  ? 'bg-gradient-to-b from-[#4a9be0] to-[#2f78b8] text-white font-extrabold shadow-[0_3px_0_#21598c]'
+                  : 'bg-[color-mix(in_srgb,#4a9be0_10%,var(--card))] text-[var(--ink)] font-bold hover:bg-[color-mix(in_srgb,#4a9be0_18%,var(--card))]'
+              }`}
+              onClick={() => onChangeLearnMode('read')}
+            >
+              <Icon
+                name="headset"
+                className={learnMode === 'read' ? 'text-white' : 'text-[#2f78b8] dark:text-[#7cc4ff]'}
+              />
+              <span>Baca &amp; dengar</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={learnMode === 'memorize'}
+              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[16px] font-[var(--hd)] text-[0.82rem] sm:text-[0.88rem] whitespace-nowrap transition-all ${
+                learnMode === 'memorize'
+                  ? 'bg-gradient-to-b from-[#4a9be0] to-[#2f78b8] text-white font-extrabold shadow-[0_3px_0_#21598c]'
+                  : 'bg-[color-mix(in_srgb,#4a9be0_10%,var(--card))] text-[var(--ink)] font-bold hover:bg-[color-mix(in_srgb,#4a9be0_18%,var(--card))]'
+              }`}
+              onClick={() => onChangeLearnMode('memorize')}
+            >
+              <Icon
+                name="refresh"
+                className={learnMode === 'memorize' ? 'text-white' : 'text-[#2f78b8] dark:text-[#7cc4ff]'}
+              />
+              <span>Menghafal</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <form
@@ -184,29 +222,29 @@ export function LearnView({
                     pages: ps,
                   })
                 }
-                className={`flex items-center gap-3 text-left w-full border rounded-[20px] px-3.5 py-3 min-h-[64px] shadow-[var(--sh)] active:scale-[0.99] transition-all ${
+                className={`flex items-center gap-2.5 sm:gap-3 text-left w-full rounded-[22px] px-3.5 py-3 min-h-[62px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
                   isOk
-                    ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
-                    : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]'
+                    ? 'is-ok ring-2 ring-[#7cb518] bg-[var(--soft)]'
+                    : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
                 }`}
               >
                 <span className="sn">
                   <span>{j}</span>
                 </span>
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <b className="text-[0.95rem]">Juz {j}</b>
+                  <b className="text-[0.98rem] font-extrabold">Juz {j}</b>
                   <small className="text-[var(--mut)] text-[0.76rem] truncate">
                     {sName(ss[0])}
                     {ss.length > 1 ? ` sampai ${sName(ss[ss.length - 1])}` : ''}
                   </small>
-                  <span className="block h-1.5 rounded-full bg-[var(--line)] overflow-hidden mt-1">
+                  <span className="block h-2 rounded-full bg-[var(--soft)] overflow-hidden mt-1">
                     <span
-                      className="block h-full bg-[var(--p)] rounded-full"
+                      className="block h-full bg-[#7cb518] rounded-full"
                       style={{ width: `${(d / ps.length) * 100}%` }}
                     />
                   </span>
                 </span>
-                <span className="text-[0.78rem] font-extrabold text-[var(--mut)] tabular">
+                <span className="text-[0.8rem] font-extrabold text-[var(--mut)] tabular">
                   {d}/{ps.length}
                 </span>
               </button>
@@ -227,18 +265,18 @@ export function LearnView({
               <button
                 key={s}
                 type="button"
-                onClick={() => onPlayPage(a, learnMode, 'quran')}
-                className={`flex items-center gap-3 text-left w-full border rounded-[20px] px-3.5 py-3 min-h-[62px] shadow-[var(--sh)] active:scale-[0.99] transition-all ${
+                onClick={() => onPlayPage(a, learnMode, 'quran', s)}
+                className={`flex items-center gap-3 text-left w-full rounded-[22px] px-3.5 py-3 min-h-[64px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
                   isOk
-                    ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
-                    : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]'
+                    ? 'is-ok ring-2 ring-[#7cb518] bg-[var(--soft)]'
+                    : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
                 }`}
               >
                 <span className="sn">
                   <span>{s}</span>
                 </span>
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <b className="text-[0.95rem]">{sName(s)}</b>
+                  <b className="text-[0.98rem] font-extrabold">{sName(s)}</b>
                   <small className="text-[var(--mut)] text-[0.76rem] truncate tabular">
                     {ayahs.length} ayat · Mulai hal. {a}
                   </small>
@@ -320,19 +358,19 @@ export function LearnView({
                         key={p}
                         type="button"
                         onClick={() => onPlayPage(p, learnMode, 'quran')}
-                        className={`relative border rounded-2xl py-2.5 px-2 text-center min-h-[60px] shadow-[var(--sh)] active:scale-[0.98] transition-all ${
+                        className={`relative rounded-[18px] py-2.5 px-2 text-center min-h-[62px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
                           isDone
-                            ? 'bg-[var(--soft)] border-[var(--p)]'
-                            : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--p)]'
+                            ? 'bg-[var(--soft)] ring-2 ring-[#7cb518]'
+                            : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
                         }`}
                       >
-                        <b className="block font-[var(--hd)] text-[1.1rem] tabular">{p}</b>
+                        <b className="block font-[var(--hd)] text-[1.12rem] tabular">{p}</b>
                         <small className="block text-[0.68rem] text-[var(--mut)] truncate">
                           {sName(ss[0])}
                           {ss.length > 1 ? ` +${ss.length - 1}` : ''}
                         </small>
                         {isDone && (
-                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-[var(--p)] text-white text-[0.65rem]">
+                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-[#528807] text-white text-[0.65rem]">
                             <Icon name="check" className="[stroke-width:3]" />
                           </span>
                         )}

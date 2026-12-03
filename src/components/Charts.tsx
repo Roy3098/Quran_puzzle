@@ -1,11 +1,11 @@
 const BAR_PALETTE = [
-  '#10b981',
-  '#2f95ff',
-  '#ffb72b',
+  '#7cb518',
+  '#4a9be0',
+  '#ffd23f',
   '#8b5cf6',
-  '#ff7a45',
-  '#14b8a6',
-  '#f45372',
+  '#ff7a00',
+  '#528807',
+  '#e5484d',
 ];
 
 export function BarChart({
@@ -133,12 +133,16 @@ export function ProgressRing({
 }) {
   const clamped = Math.max(0, Math.min(1, progress));
   return (
-    <svg viewBox="0 0 120 120" className="w-[120px] h-[120px] shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 120 120"
+      className="w-[104px] h-[104px] sm:w-[120px] sm:h-[120px] shrink-0"
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id="qp-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#10b981" />
-          <stop offset="60%" stopColor="#2f95ff" />
-          <stop offset="100%" stopColor="#ffb72b" />
+          <stop offset="0%" stopColor="#7cb518" />
+          <stop offset="60%" stopColor="#4a9be0" />
+          <stop offset="100%" stopColor="#ffd23f" />
         </linearGradient>
       </defs>
       <circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" strokeWidth="12" />

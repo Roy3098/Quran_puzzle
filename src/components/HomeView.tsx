@@ -60,27 +60,27 @@ export function HomeView({
   const days = Array.from({ length: 7 }, (_, i) => ago(6 - i));
 
   const statTiles: { icon: IconName; color: string; value: string; label: string }[] = [
-    { icon: 'flame', color: '#ff7a45', value: `${streak} hari`, label: 'Beruntun' },
-    { icon: 'star', color: '#ffb72b', value: xp.toLocaleString('id-ID'), label: 'Total bintang' },
+    { icon: 'flame', color: '#ff7a00', value: `${streak} hari`, label: 'Beruntun' },
+    { icon: 'star', color: '#f5b800', value: xp.toLocaleString('id-ID'), label: 'Total bintang' },
     {
       icon: 'target',
-      color: '#10b981',
+      color: '#7cb518',
       value: a7 == null ? '–' : `${a7}%`,
       label: 'Akurasi 7 hari',
     },
-    { icon: 'book', color: '#2f95ff', value: `${pd}/604`, label: 'Halaman selesai' },
+    { icon: 'book', color: '#4a9be0', value: `${pd}/604`, label: 'Halaman selesai' },
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5 sm:gap-4">
       <div className="q-hero">
-        <div className="flex items-center gap-3.5 sm:contents">
+        <div className="flex items-center gap-3 sm:contents">
           <Avatar avatar={profile.av} size="xl" />
           <div className="min-w-0 sm:hidden">
-            <h1 className="text-[1.28rem] font-extrabold leading-tight">
+            <h1 className="text-[1.2rem] font-extrabold leading-tight">
               Assalamu’alaikum, {profile.name}
             </h1>
-            <p className="opacity-95 text-[0.84rem] mt-0.5">{msg}</p>
+            <p className="opacity-95 text-[0.82rem] mt-0.5 leading-snug">{msg}</p>
           </div>
         </div>
         <div className="flex-1 min-w-0">
@@ -88,7 +88,7 @@ export function HomeView({
             Assalamu’alaikum, {profile.name}
           </h1>
           <p className="hidden sm:block opacity-95 text-[0.92rem] mt-1 mb-3">{msg}</p>
-          <div className="flex items-center gap-2.5 text-[0.8rem] font-bold tabular">
+          <div className="flex items-center gap-2.5 text-[0.78rem] sm:text-[0.8rem] font-bold tabular">
             <span>Level {lv}</span>
             <div className="flex-1 h-2.5 bg-white/25 rounded-full overflow-hidden">
               <div
@@ -105,10 +105,10 @@ export function HomeView({
         {statTiles.map((tile) => (
           <div
             key={tile.label}
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-3.5 flex flex-col gap-0.5 shadow-[var(--sh)]"
+            className="bg-[var(--card)] rounded-[22px] sm:rounded-[24px] p-3.5 sm:p-4 flex flex-col gap-0.5 shadow-[var(--sh)]"
           >
             <div
-              className="grid place-items-center w-10 h-10 rounded-2xl text-[1.2rem] mb-1.5"
+              className="grid place-items-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl text-[1.1rem] sm:text-[1.2rem] mb-1"
               style={{
                 color: tile.color,
                 backgroundColor: `color-mix(in srgb, ${tile.color} 15%, transparent)`,
@@ -116,28 +116,30 @@ export function HomeView({
             >
               <Icon name={tile.icon} />
             </div>
-            <b className="font-[var(--hd)] text-[1.28rem] sm:text-[1.4rem] leading-tight tabular">
+            <b className="font-[var(--hd)] text-[1.2rem] sm:text-[1.4rem] leading-tight tabular">
               {tile.value}
             </b>
-            <span className="text-[0.76rem] text-[var(--mut)] font-semibold">{tile.label}</span>
+            <span className="text-[0.74rem] sm:text-[0.76rem] text-[var(--mut)] font-semibold">
+              {tile.label}
+            </span>
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
         <div className="q-card">
-          <h3 className="text-[1.02rem] font-bold mb-2.5">Target harian</h3>
-          <div className="flex items-center gap-4">
+          <h3 className="text-[1rem] font-bold mb-2">Target harian</h3>
+          <div className="flex items-center gap-3.5 sm:gap-4">
             <ProgressRing
               progress={targetRatio}
               valueText={today.w}
               subText={`dari ${profile.target} kata`}
             />
-            <div>
-              <b className="font-[var(--hd)] text-[1.6rem] tabular">
+            <div className="min-w-0">
+              <b className="font-[var(--hd)] text-[1.48rem] sm:text-[1.6rem] tabular">
                 {Math.round(targetRatio * 100)}%
               </b>
-              <p className="text-[0.88rem] text-[var(--mut)] mt-0.5">
+              <p className="text-[0.84rem] sm:text-[0.88rem] text-[var(--mut)] mt-0.5">
                 {today.w >= profile.target
                   ? 'Selesai, hebat!'
                   : `Tinggal ${profile.target - today.w} kata lagi.`}
@@ -187,7 +189,7 @@ export function HomeView({
           <div>
             {challenges.map(([label, val, max], idx) => {
               const ok = val >= max;
-              const checkColors = ['#10b981', '#2f95ff', '#ffb72b'];
+              const checkColors = ['#7cb518', '#4a9be0', '#f5b800'];
               const activeCol = checkColors[idx % checkColors.length];
               return (
                 <div
@@ -227,12 +229,12 @@ export function HomeView({
       <div className="q-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex-1 min-w-0">
           <h3 className="text-[1.02rem] font-bold mb-2">Progres Al-Qur’an</h3>
-          <div className="h-3 bg-[var(--line)] rounded-full overflow-hidden my-1.5">
+          <div className="h-3 bg-[var(--soft)] rounded-full overflow-hidden my-1.5">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${(pd / 604) * 100}%`,
-                background: 'linear-gradient(90deg, #10b981, #2f95ff, #ffb72b)',
+                background: 'linear-gradient(90deg, #7cb518, #4a9be0, #ffd23f)',
               }}
             />
           </div>

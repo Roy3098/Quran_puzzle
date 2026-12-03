@@ -14,9 +14,18 @@ import { QARI } from '../utils/quran';
 import { AVS, BADGES, computeBadgeCtx, pagesDone, totalXp } from '../utils/storage';
 import { AwardsView } from './AwardsView';
 import { Avatar, Icon } from './Icons';
+import { PWAInstallButton } from './PWAInstallButton';
 import { StatsView } from './StatsView';
+import { DEF_TAFSIR_SETTINGS, type TafsirFontSize, useTafsirSettings } from '../utils/tafsirPrefs';
 
-export type ProfileSection = 'menu' | 'settings' | 'projects' | 'stats' | 'awards' | 'directory';
+export type ProfileSection =
+  | 'menu'
+  | 'settings'
+  | 'projects'
+  | 'stats'
+  | 'awards'
+  | 'directory'
+  | 'about';
 
 interface ProfileViewProps {
   user: User | null;
@@ -66,6 +75,7 @@ const SECTION_TITLES: Record<Exclude<ProfileSection, 'menu'>, string> = {
   stats: 'Statistik',
   awards: 'Pencapaian',
   directory: 'Daftar Pengguna',
+  about: 'Info Pengembang',
 };
 
 export function ProfileView({
@@ -105,6 +115,7 @@ export function ProfileView({
   const [endPage, setEndPage] = useState(20);
   const [notes, setNotes] = useState('');
   const [savingProject, setSavingProject] = useState(false);
+  const [tafsirSettings, updateTafsirSettings, resetTafsirSettings] = useTafsirSettings();
 
   const hasPasswordProvider = Boolean(
     user?.providerData?.some((p) => p.providerId === 'password'),
@@ -229,28 +240,28 @@ export function ProfileView({
       label: 'Pengaturan',
       desc: 'Nama, avatar, target harian, tema, huruf Arab & syaikh murottal',
       icon: 'user',
-      accent: '#10b981',
+      accent: '#7cb518',
     },
     {
       id: 'projects',
       label: 'Proyek Hafalan',
       desc: `${projects.length} proyek target hafalan pribadi`,
       icon: 'book',
-      accent: '#ff7a45',
+      accent: '#ff7a00',
     },
     {
       id: 'stats',
       label: 'Statistik',
       desc: `${pd}/604 halaman selesai • ${xp.toLocaleString('id-ID')} bintang`,
       icon: 'chart',
-      accent: '#2f95ff',
+      accent: '#4a9be0',
     },
     {
       id: 'awards',
       label: 'Pencapaian',
       desc: `${unlockedBadges} dari ${BADGES.length} lencana terbuka`,
       icon: 'award',
-      accent: '#ffb72b',
+      accent: '#f5b800',
     },
     {
       id: 'directory',
@@ -258,6 +269,13 @@ export function ProfileView({
       desc: `${directoryUsers.length} pengguna publik terdaftar`,
       icon: 'users',
       accent: '#8b5cf6',
+    },
+    {
+      id: 'about',
+      label: 'Info Pengembang',
+      desc: 'Roy Media · Proyek Tahfidz Tracker, sumber data & lisensi',
+      icon: 'info',
+      accent: '#0ea5e9',
     },
   ];
 
@@ -270,15 +288,17 @@ export function ProfileView({
             type="button"
             onClick={() => onChangeSection('menu')}
             aria-label="Kembali ke menu Profil"
-            className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl border border-[var(--line)] bg-[var(--card)] shadow-[var(--sh)] hover:border-[var(--p)]"
+            className="ac-sq"
           >
             <Icon name="back" />
           </button>
           <div>
-            <h2 className="text-[1.45rem] font-extrabold leading-tight">
+            <h2 className="text-[1.48rem] font-extrabold leading-tight">
               {SECTION_TITLES[activeSection]}
             </h2>
-            <p className="text-[0.82rem] text-[var(--mut)]">Profil • {profile.name}</p>
+            <p className="text-[0.82rem] font-semibold text-[var(--ink)]/75">
+              Profil • {profile.name}
+            </p>
           </div>
         </div>
 
@@ -408,6 +428,134 @@ export function ProfileView({
                     Mati
                   </button>
                 </div>
+              </div>
+            </div>
+
+            {/* Pengaturan Tafsir & Terjemahan */}
+            <div className="q-card flex flex-col gap-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-[1.02rem] font-extrabold">Tafsir &amp; Terjemahan</h3>
+                  <p className="text-[0.8rem] text-[var(--mut)]">
+                    Atur perilaku mode Terjemah dan panel Tafsir Kemenag RI.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetTafsirSettings();
+                    onToast('Pengaturan tafsir dikembalikan ke awal');
+                  }}
+                  disabled={JSON.stringify(tafsirSettings) === JSON.stringify(DEF_TAFSIR_SETTINGS)}
+                  className="text-[0.78rem] font-bold text-[var(--p2)] hover:underline disabled:opacity-40 shrink-0"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-1">
+                {(
+                  [
+                    [
+                      'showTranslation',
+                      'Tampilkan Terjemah Indonesia',
+                      'Munculkan arti ayat berbahasa Indonesia di mode Terjemah',
+                    ],
+                    [
+                      'enabled',
+                      'Aktifkan Fitur Tafsir',
+                      'Tampilkan tombol Tafsir Kemenag pada kartu setiap ayat',
+                    ],
+                    [
+                      'autoExpand',
+                      'Buka Tafsir Otomatis',
+                      'Langsung buka panel tafsir pada ayat yang sedang dibaca',
+                    ],
+                    [
+                      'showLatinDefault',
+                      'Tampilkan Latin Secara Default',
+                      'Munculkan bacaan transliterasi Latin saat mode Terjemah dibuka',
+                    ],
+                    [
+                      'showSourceMeta',
+                      'Tampilkan Info Surat',
+                      'Munculkan arti nama surat, tempat turun, dan jumlah ayat',
+                    ],
+                  ] as const
+                ).map(([field, label, desc]) => {
+                  const checked = tafsirSettings[field];
+                  return (
+                    <div
+                      key={field}
+                      className="flex items-center justify-between gap-3 py-2.5 border-b border-[var(--line)] last:border-b-0"
+                    >
+                      <div className="min-w-0">
+                        <b className="block text-[0.88rem] font-bold leading-snug">{label}</b>
+                        <span className="block text-[0.75rem] text-[var(--mut)] leading-snug">
+                          {desc}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={checked}
+                        aria-label={label}
+                        onClick={() =>
+                          updateTafsirSettings({
+                            [field]: !checked,
+                            ...(field === 'autoExpand' && !checked ? { enabled: true } : {}),
+                          })
+                        }
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                          checked ? 'bg-[#528807]' : 'bg-[var(--line)]'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
+                            checked ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <span className="font-extrabold text-[0.88rem]">Ukuran teks tafsir &amp; terjemah</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['sm', 'Kecil'],
+                      ['md', 'Sedang'],
+                      ['lg', 'Besar'],
+                    ] as [TafsirFontSize, string][]
+                  ).map(([sizeKey, label]) => (
+                    <button
+                      key={sizeKey}
+                      type="button"
+                      className={`q-chip text-center ${
+                        tafsirSettings.fontSize === sizeKey ? 'on' : ''
+                      }`}
+                      onClick={() => updateTafsirSettings({ fontSize: sizeKey })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Aplikasi & Pemasangan Offline (PWA) */}
+            <div className="q-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-[1rem] font-bold">Aplikasi Perangkat (PWA)</h3>
+                <p className="text-[0.82rem] text-[var(--mut)]">
+                  Pasang Quran Puzzle ke layar utama agar dapat dibuka cepat dan berjalan offline.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <PWAInstallButton showGuideWhenUnavailable />
               </div>
             </div>
 
@@ -654,7 +802,7 @@ export function ProfileView({
                     <div
                       key={u.uid}
                       className={`q-card flex items-center gap-3.5 ${
-                        isMe ? 'border-[var(--p)] bg-[var(--soft)]' : ''
+                        isMe ? 'ring-2 ring-[#7cb518] bg-[var(--soft)]' : ''
                       }`}
                     >
                       <Avatar avatar={u.avatar} />
@@ -681,6 +829,155 @@ export function ProfileView({
             )}
           </section>
         )}
+
+        {/* Sub-halaman: Info Pengembang (selaras dengan proyek Tahfidz Tracker) */}
+        {activeSection === 'about' && (
+          <section className="flex flex-col gap-3.5">
+            <div className="q-hero">
+              <div className="flex items-center gap-3.5 sm:contents">
+                <img
+                  src="/assets/aistudio/file_00000000ab5c8207baa6ab5aeafbf4b2_69861762.png"
+                  alt="Logo Quran Puzzle"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-contain bg-[#fbf8ef] p-1 shrink-0 shadow-md"
+                />
+                <div className="min-w-0 sm:hidden">
+                  <h3 className="text-[1.28rem] font-extrabold leading-tight">Quran Puzzle</h3>
+                  <p className="text-[0.78rem] font-bold text-[var(--acc)] mt-0.5">
+                    Piece by Piece, Verse by Verse.
+                  </p>
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="hidden sm:block text-[1.45rem] font-extrabold leading-tight">
+                  Quran Puzzle
+                </h3>
+                <p className="hidden sm:block text-[0.82rem] font-bold text-[var(--acc)] mt-0.5">
+                  Piece by Piece, Verse by Verse.
+                </p>
+                <p className="text-[0.84rem] sm:text-[0.88rem] opacity-95 mt-1 mb-2 leading-relaxed">
+                  Sahabat belajar dan muraja’ah Al-Qur’an interaktif untuk anak hingga dewasa,
+                  dilengkapi susun kata per halaman mushaf, audio murottal, dan Tafsir Kemenag RI.
+                </p>
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/20 px-2.5 py-1 text-[0.75rem] font-extrabold text-white">
+                  Versi 1.0.0 · Siap Offline (PWA)
+                </span>
+              </div>
+            </div>
+
+            <div className="q-card flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <span className="grid place-items-center w-11 h-11 rounded-2xl bg-[var(--soft)] text-[var(--p2)] text-[1.3rem] shrink-0">
+                  <Icon name="user" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-[0.74rem] font-bold text-[var(--mut)] uppercase tracking-wide">
+                    Pengembang
+                  </span>
+                  <b className="block text-[1.06rem] font-extrabold">Roy Media</b>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--line)]">
+                <a
+                  href="mailto:akhirzaman998@gmail.com"
+                  className="flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 hover:border-[var(--p)] transition-colors"
+                >
+                  <span className="grid place-items-center w-9 h-9 rounded-xl bg-[var(--soft)] text-[var(--p2)] shrink-0">
+                    <Icon name="mail" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-[0.72rem] font-bold text-[var(--mut)]">
+                      Email Dukungan &amp; Masukan
+                    </span>
+                    <b className="block text-[0.84rem] font-extrabold truncate text-[var(--ink)]">
+                      akhirzaman998@gmail.com
+                    </b>
+                  </div>
+                </a>
+
+                <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5">
+                  <span className="grid place-items-center w-9 h-9 rounded-xl bg-[#528807] text-white shrink-0">
+                    <Icon name="book" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-[0.72rem] font-bold text-[var(--mut)]">
+                      Proyek Terkait
+                    </span>
+                    <b className="block text-[0.86rem] font-extrabold truncate">Tahfidz Tracker</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="q-card flex flex-col gap-2.5"
+              style={{
+                background:
+                  'linear-gradient(145deg, color-mix(in srgb, var(--p) 8%, var(--soft)) 0%, var(--card) 75%)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <Icon name="award" className="text-[var(--p2)]" />
+                <h3 className="text-[1rem] font-extrabold">Tentang Proyek Tahfidz Tracker</h3>
+              </div>
+              <p className="text-[0.85rem] text-[var(--mut)] leading-relaxed">
+                Quran Puzzle dikembangkan dengan nilai yang sama seperti{' '}
+                <strong className="text-[var(--ink)]">Tahfidz Tracker</strong>: menghadirkan alat
+                bantu menghafal Al-Qur’an yang sepenuhnya bebas iklan, fokus pada kenyamanan
+                pengguna, dapat dipasang di perangkat (PWA), dan menghormati privasi data hafalan
+                Anda.
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                {[
+                  ['Bebas Iklan', '#528807'],
+                  ['Mode Offline (PWA)', '#2f78b8'],
+                  ['Ramah Anak', '#b45309'],
+                  ['Privasi Terjaga', '#7c3aed'],
+                ].map(([label, col]) => (
+                  <div
+                    key={label}
+                    className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-2 text-center text-[0.76rem] font-extrabold"
+                    style={{ color: col }}
+                  >
+                    {label}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="q-card flex flex-col gap-2">
+              <h3 className="text-[0.98rem] font-extrabold">Sumber Data &amp; Kredit</h3>
+              <ul className="text-[0.82rem] text-[var(--mut)] space-y-1.5 leading-relaxed list-disc pl-4">
+                <li>
+                  Teks Al-Qur’an: <strong className="text-[var(--ink)]">Tanzil Project</strong>{' '}
+                  (tanzil.net), lisensi CC BY 3.0.
+                </li>
+                <li>
+                  Font Mushaf:{' '}
+                  <strong className="text-[var(--ink)]">KFGQPC Uthmanic Script HAFS Regular</strong>.
+                </li>
+                <li>
+                  Terjemah &amp; Tafsir Bahasa Indonesia:{' '}
+                  <strong className="text-[var(--ink)]">Kementerian Agama RI</strong> (via eQuran.id
+                  API).
+                </li>
+                <li>
+                  Audio Murottal per Ayat: <strong className="text-[var(--ink)]">EveryAyah.com</strong>.
+                </li>
+              </ul>
+            </div>
+
+            <div className="q-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <b className="block text-[0.92rem] font-extrabold">Pasang Quran Puzzle</b>
+                <span className="text-[0.8rem] text-[var(--mut)]">
+                  Akses lebih cepat dari layar utama ponsel atau desktop Anda.
+                </span>
+              </div>
+              <PWAInstallButton showGuideWhenUnavailable />
+            </div>
+          </section>
+        )}
       </div>
     );
   }
@@ -689,8 +986,8 @@ export function ProfileView({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[1.5rem] font-extrabold">Profil & Pengguna</h2>
-        <p className="text-[0.86rem] text-[var(--mut)] mt-0.5">
+        <h2 className="text-[1.55rem] font-extrabold">Profil &amp; Pengguna</h2>
+        <p className="text-[0.86rem] font-semibold text-[var(--ink)]/75 mt-0.5">
           Kelola akun, pengaturan aplikasi, statistik, pencapaian, proyek, dan daftar pengguna.
         </p>
       </div>
@@ -713,22 +1010,28 @@ export function ProfileView({
           </div>
 
           {user ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="q-btn ghost w-full sm:w-auto shrink-0"
-            >
-              <Icon name="logout" />
-              Keluar
-            </button>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+              <PWAInstallButton compact />
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="q-btn ghost flex-1 sm:flex-none"
+              >
+                <Icon name="logout" />
+                Keluar
+              </button>
+            </div>
           ) : (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="q-btn w-full sm:w-auto shrink-0"
-            >
-              Masuk / Daftar
-            </button>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+              <PWAInstallButton compact />
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="q-btn flex-1 sm:flex-none text-white"
+              >
+                Masuk / Daftar
+              </button>
+            </div>
           )}
         </div>
 
@@ -745,7 +1048,7 @@ export function ProfileView({
                 aria-label="Tampilkan profil saya di Daftar Pengguna dan Peringkat"
                 onClick={() => onUpdateProfile({ isPublic: !profile.isPublic })}
                 className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                  profile.isPublic ? 'bg-[var(--p)]' : 'bg-[var(--line)]'
+                  profile.isPublic ? 'bg-[#528807]' : 'bg-[var(--line)]'
                 }`}
               >
                 <span

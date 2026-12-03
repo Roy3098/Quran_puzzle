@@ -58,7 +58,14 @@ export type IconName =
   | 'userplus'
   | 'close'
   | 'sliders'
-  | 'translate';
+  | 'translate'
+  | 'download'
+  | 'info'
+  | 'wifioff'
+  | 'smartphone'
+  | 'volume'
+  | 'volumeoff'
+  | 'puzzle';
 
 export interface Profile {
   name: string;

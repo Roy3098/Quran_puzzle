@@ -38,16 +38,16 @@ export function StatsView({ st, profile, log }: StatsViewProps) {
   const studyMinutes = Math.round(sumField(log, 't') / 60);
 
   const statTiles: { icon: IconName; color: string; value: string | number; label: string }[] = [
-    { icon: 'type', color: '#2f95ff', value: totalWords.toLocaleString('id-ID'), label: 'Total kata' },
+    { icon: 'type', color: '#4a9be0', value: totalWords.toLocaleString('id-ID'), label: 'Total kata' },
     { icon: 'clock', color: '#8b5cf6', value: `${studyMinutes} mnt`, label: 'Waktu belajar' },
     {
       icon: 'target',
-      color: '#10b981',
+      color: '#7cb518',
       value: totalAcc == null ? '–' : `${totalAcc}%`,
       label: 'Akurasi total',
     },
-    { icon: 'calendar', color: '#f45372', value: activeDays, label: 'Hari aktif' },
-    { icon: 'trophy', color: '#ffb72b', value: `${bestStreak} hari`, label: 'Beruntun terbaik' },
+    { icon: 'calendar', color: '#e5484d', value: activeDays, label: 'Hari aktif' },
+    { icon: 'trophy', color: '#f5b800', value: `${bestStreak} hari`, label: 'Beruntun terbaik' },
   ];
 
   const heatCounts = Array.from({ length: 35 }, (_, i) => getDay(log, dk(ago(34 - i))).w);
@@ -78,7 +78,7 @@ export function StatsView({ st, profile, log }: StatsViewProps) {
         {statTiles.map((tile) => (
           <div
             key={tile.label}
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-3.5 flex flex-col gap-0.5 shadow-[var(--sh)]"
+            className="bg-[var(--card)] rounded-[22px] p-3.5 flex flex-col gap-0.5 shadow-[var(--sh)]"
           >
             <div
               className="grid place-items-center w-9 h-9 rounded-xl text-[1.15rem] mb-1.5"

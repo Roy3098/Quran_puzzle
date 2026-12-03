@@ -8,6 +8,7 @@ import { Avatar, Icon } from './components/Icons';
 import { LearnView } from './components/LearnView';
 import { LevelsView } from './components/LevelsView';
 import { MiniGamesView } from './components/MiniGamesView';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
 import { auth } from './firebase';
 import {
@@ -102,6 +103,7 @@ export default function App() {
     page: number;
     learnMode: LearnMode;
     returnTo: 'home' | 'quran' | 'levels' | 'profile';
+    startSurah?: number;
   } | null>(null);
 
   const [toastMsg, setToastMsg] = useState('');
@@ -260,8 +262,9 @@ export default function App() {
     page: number,
     lm: LearnMode,
     returnTo: 'home' | 'quran' | 'levels' | 'profile',
+    startSurah?: number,
   ) => {
-    setActiveGame({ page, learnMode: lm, returnTo });
+    setActiveGame({ page, learnMode: lm, returnTo, startSurah });
   };
 
   const handleRecordProgress = useCallback(
@@ -395,7 +398,7 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[var(--bg)] text-[var(--mut)] font-bold">
+      <div className="min-h-dvh flex items-center justify-center text-[var(--ink)] font-extrabold">
         Memuat Quran Puzzle...
       </div>
     );
@@ -500,16 +503,19 @@ export default function App() {
               );
             })}
 
-            {!isVerifiedSignedIn && (
-              <button
-                type="button"
-                onClick={() => setShowAuthModal(true)}
-                className="hidden min-[900px]:flex items-center justify-center gap-2 mt-2 q-btn w-full py-2.5 text-[0.9rem]"
-              >
-                <Icon name="user" />
-                Masuk / Daftar
-              </button>
-            )}
+            <div className="hidden min-[900px]:flex flex-col gap-2 mt-2">
+              <PWAInstallButton compact fullWidth />
+              {!isVerifiedSignedIn && (
+                <button
+                  type="button"
+                  onClick={() => setShowAuthModal(true)}
+                  className="q-btn w-full py-2.5 text-[0.9rem] text-white"
+                >
+                  <Icon name="user" />
+                  Masuk / Daftar
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
@@ -534,20 +540,21 @@ export default function App() {
                   alt="Logo Quran Puzzle"
                   className="w-8 h-8 rounded-xl object-contain bg-[#fbf8ef] p-0.5 shrink-0 border border-[var(--line)]"
                 />
-                <span className="truncate text-[1rem]">Quran Puzzle</span>
+                <span className="truncate text-[0.98rem]">Quran Puzzle</span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
+                <PWAInstallButton compact />
                 {!isVerifiedSignedIn && (
                   <button
                     type="button"
                     onClick={() => setShowAuthModal(true)}
-                    className="inline-flex items-center gap-1 bg-gradient-to-b from-[#16c78d] to-[#0a966a] text-white rounded-xl px-3 py-1.5 text-[0.78rem] font-extrabold min-h-[36px] shadow-xs"
+                    className="btn-green inline-flex items-center gap-1 border-b-[3px] text-white rounded-xl px-2.5 py-1.5 text-[0.76rem] font-extrabold min-h-[36px] active:translate-y-[2px] transition-transform"
                   >
                     Masuk
                   </button>
                 )}
                 <span
-                  className="inline-flex items-center gap-1 bg-[#fff4ed] dark:bg-[#2a1d19] border border-[#ffd8bf] dark:border-[#ff7a45]/30 rounded-xl px-2.5 py-1 text-[0.82rem] font-extrabold text-[#ea580c] dark:text-[#ff925c] tabular min-h-[36px]"
+                  className="inline-flex items-center gap-1 bg-[#fff4ed] dark:bg-[#2a1d19] border border-[#ffd8bf] dark:border-[#ff7a00]/35 rounded-xl px-2.5 py-1 text-[0.82rem] font-extrabold text-[#ea580c] dark:text-[#ff9248] tabular min-h-[36px] shadow-[0_2px_0_rgba(19,42,62,0.08)]"
                   aria-label={`${streak} hari beruntun`}
                 >
                   <Icon name="flame" />
@@ -556,7 +563,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('profile', 'menu')}
-                  className="inline-flex items-center gap-1.5 bg-[var(--card)] border border-[var(--line)] rounded-xl pl-1.5 pr-2.5 py-1 text-[0.82rem] font-bold min-h-[36px] shadow-xs active:scale-[0.97] transition-transform"
+                  className="inline-flex items-center gap-1.5 bg-[var(--card)] border border-[var(--line)] rounded-xl pl-1.5 pr-2.5 py-1 text-[0.82rem] font-bold min-h-[36px] shadow-[0_2px_0_rgba(19,42,62,0.08)] active:scale-[0.97] transition-transform"
                 >
                   <Avatar avatar={profile.av} size="sm" />
                   <span className="max-w-[78px] truncate">{profile.name}</span>
@@ -702,10 +709,12 @@ export default function App() {
       ) : (
         <GameView
           initialPage={activeGame.page}
+          initialSurah={activeGame.startSurah}
           learnMode={activeGame.learnMode}
           qari={profile.rq}
           fontScale={profile.fs}
           soundEnabled={profile.sound}
+          onToggleSound={() => handleUpdateProfile({ sound: !profileRef.current.sound })}
           onChangeQari={(rq) => handleUpdateProfile({ rq })}
           onRecordProgress={handleRecordProgress}
           onFinishPage={handleFinishPage}
@@ -731,6 +740,8 @@ export default function App() {
           }}
         />
       )}
+
+      <OfflineIndicator />
 
       <div
         role="status"

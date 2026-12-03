@@ -333,8 +333,8 @@ export function PlaybackSettingsModal({
                     onClick={() => setRate(val)}
                     className={`min-h-[38px] rounded-xl border px-0.5 text-[0.72rem] sm:text-[0.78rem] font-bold tabular transition-colors ${
                       active
-                        ? 'bg-[var(--deep)] text-white border-[var(--deep)]'
-                        : 'bg-[var(--card)] text-[var(--mut)] border-[var(--line)] hover:border-[var(--p)]'
+                        ? 'bg-[#528807] text-white border-[#3c6704] shadow-[0_2px_0_#3c6704]'
+                        : 'bg-[var(--card)] text-[var(--mut)] border-[var(--line)] hover:border-[#7cb518]'
                     }`}
                   >
                     {label}
@@ -357,8 +357,8 @@ export function PlaybackSettingsModal({
                     onClick={() => setPerAyah(val)}
                     className={`min-h-[38px] rounded-xl border px-1 text-[0.7rem] sm:text-[0.76rem] font-bold leading-tight transition-colors ${
                       active
-                        ? 'bg-[var(--deep)] text-white border-[var(--deep)]'
-                        : 'bg-[var(--card)] text-[var(--mut)] border-[var(--line)] hover:border-[var(--p)]'
+                        ? 'bg-[#528807] text-white border-[#3c6704] shadow-[0_2px_0_#3c6704]'
+                        : 'bg-[var(--card)] text-[var(--mut)] border-[var(--line)] hover:border-[#7cb518]'
                     }`}
                   >
                     {label}
@@ -381,8 +381,8 @@ export function PlaybackSettingsModal({
                     onClick={() => setPerRange(val)}
                     className={`min-h-[38px] rounded-xl border px-1 text-[0.7rem] sm:text-[0.76rem] font-bold leading-tight transition-colors ${
                       active
-                        ? 'bg-[var(--deep)] text-white border-[var(--deep)]'
-                        : 'bg-[var(--card)] text-[var(--mut)] border-[var(--line)] hover:border-[var(--p)]'
+                        ? 'bg-[#528807] text-white border-[#3c6704] shadow-[0_2px_0_#3c6704]'
+                        : 'bg-[var(--card)] text-[var(--mut)] border-[var(--line)] hover:border-[#7cb518]'
                     }`}
                   >
                     {label}
@@ -410,12 +410,11 @@ export function PlaybackSettingsModal({
           </div>
         </div>
 
-        {/* Sticky Bottom Play CTA */}
         <div className="px-5 py-3.5 border-t border-[var(--line)] bg-[var(--card)] shrink-0">
           <button
             type="button"
             onClick={handleSubmitPlay}
-            className="w-full min-h-[50px] rounded-full bg-gradient-to-b from-[var(--p)] to-[var(--deep)] text-white font-extrabold text-[1rem] inline-flex items-center justify-center gap-2.5 shadow-md active:scale-[0.98] transition-transform"
+            className="q-btn w-full min-h-[50px] rounded-[20px] text-[1rem] text-white"
           >
             <Icon name="play" />
             Putar Audio

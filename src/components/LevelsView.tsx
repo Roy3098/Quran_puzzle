@@ -8,7 +8,7 @@ interface LevelsViewProps {
   ctx: LevelsContext;
   learnMode: LearnMode;
   onBack: () => void;
-  onPlayPage: (page: number, lm: LearnMode, origin: 'levels') => void;
+  onPlayPage: (page: number, lm: LearnMode, origin: 'levels', startSurah?: number) => void;
 }
 
 export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsViewProps) {
@@ -21,20 +21,20 @@ export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsVie
           type="button"
           onClick={onBack}
           aria-label="Kembali"
-          className="grid place-items-center w-[42px] h-[42px] shrink-0 rounded-xl border border-[var(--line)] bg-[var(--card)] shadow-[var(--sh)] hover:border-[var(--p)]"
+          className="ac-sq"
         >
           <Icon name="back" />
         </button>
         <div>
-          <h2 className="text-[1.4rem] sm:text-[1.45rem] font-extrabold leading-tight">
+          <h2 className="text-[1.45rem] sm:text-[1.55rem] font-extrabold leading-tight">
             {ctx.title}
           </h2>
-          <p className="text-[0.84rem] text-[var(--mut)]">{ctx.sub}</p>
+          <p className="text-[0.84rem] font-semibold text-[var(--ink)]/75">{ctx.sub}</p>
         </div>
       </div>
 
       <section>
-        <h3 className="text-[1.02rem] font-bold mb-2.5">
+        <h3 className="text-[1.04rem] font-extrabold mb-2.5">
           {ctx.juz ? `Surat dalam Juz ${ctx.juz}` : 'Surat'}
         </h3>
         <div className="grid gap-2.5 grid-cols-1 min-[520px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
@@ -47,11 +47,11 @@ export function LevelsView({ st, ctx, learnMode, onBack, onPlayPage }: LevelsVie
               <button
                 key={s}
                 type="button"
-                onClick={() => onPlayPage(first, learnMode, 'levels')}
-                className={`flex items-center gap-3 text-left w-full border rounded-[20px] px-3.5 py-3 min-h-[62px] shadow-[var(--sh)] active:scale-[0.99] transition-all ${
+                onClick={() => onPlayPage(first, learnMode, 'levels', s)}
+                className={`flex items-center gap-3 text-left w-full rounded-[22px] px-3.5 py-3 min-h-[64px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
                   isOk
-                    ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
-                    : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--p)]'
+                    ? 'is-ok ring-2 ring-[#7cb518] bg-[var(--soft)]'
+                    : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
                 }`}
               >
                 <span className="sn">

@@ -5,6 +5,7 @@ import {
   type SurahTranslationData,
 } from '../services/quranTextApi';
 import { AR, BSM, PSU, pageAyahs, sName } from '../utils/quran';
+import { useTafsirSettings } from '../utils/tafsirPrefs';
 import { Icon } from './Icons';
 
 interface MushafTranslationPaneProps {
@@ -16,6 +17,7 @@ interface MushafTranslationPaneProps {
   revealedAyahKey: string | null;
   onTogglePeekAyah: (ayahKey: string) => void;
   onPlayAyah: (s: number, a: number) => void;
+  onOpenTafsirSettings?: () => void;
 }
 
 export function MushafTranslationPane({
@@ -27,9 +29,11 @@ export function MushafTranslationPane({
   revealedAyahKey,
   onTogglePeekAyah,
   onPlayAyah,
+  onOpenTafsirSettings,
 }: MushafTranslationPaneProps) {
   const ayahs = useMemo(() => pageAyahs(page), [page]);
   const surahsOnPage = useMemo(() => PSU[page] || [], [page]);
+  const [tafsirSettings] = useTafsirSettings();
 
   const [translations, setTranslations] = useState<Record<number, SurahTranslationData>>({});
   const [loadingTrans, setLoadingTrans] = useState(false);
@@ -38,8 +42,13 @@ export function MushafTranslationPane({
 
   const [tafsirBySurah, setTafsirBySurah] = useState<Record<number, Record<number, string>>>({});
   const [loadingTafsirSurah, setLoadingTafsirSurah] = useState<number | null>(null);
-  const [openTafsirKey, setOpenTafsirKey] = useState<string | null>(null);
-  const [showLatin, setShowLatin] = useState(false);
+  const [openTafsirKeys, setOpenTafsirKeys] = useState<Set<string>>(() => new Set());
+  const [closedAutoKeys, setClosedAutoKeys] = useState<Set<string>>(() => new Set());
+  const [showLatin, setShowLatin] = useState(tafsirSettings.showLatinDefault);
+
+  useEffect(() => {
+    setShowLatin(tafsirSettings.showLatinDefault);
+  }, [tafsirSettings.showLatinDefault]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,13 +84,58 @@ export function MushafTranslationPane({
     };
   }, [surahsOnPage, translations, retryTick]);
 
+  // Auto-load tafsir for surahs on the page when autoExpand is enabled
+  useEffect(() => {
+    if (!tafsirSettings.enabled || !tafsirSettings.autoExpand) return;
+    let cancelled = false;
+    const missing = surahsOnPage.filter((s) => !tafsirBySurah[s]);
+    if (missing.length === 0) return;
+
+    setLoadingTafsirSurah(missing[0]);
+    Promise.all(
+      missing.map(async (s) => ({
+        s,
+        map: await fetchSurahTafsir(s),
+      })),
+    )
+      .then((items) => {
+        if (cancelled) return;
+        setTafsirBySurah((prev) => {
+          const next = { ...prev };
+          for (const item of items) next[item.s] = item.map;
+          return next;
+        });
+      })
+      .catch(() => {
+        // Handled per card gracefully
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTafsirSurah(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [surahsOnPage, tafsirBySurah, tafsirSettings.enabled, tafsirSettings.autoExpand]);
+
   const handleToggleTafsir = async (s: number, a: number) => {
     const key = `${s}:${a}`;
-    if (openTafsirKey === key) {
-      setOpenTafsirKey(null);
-      return;
+    if (tafsirSettings.autoExpand) {
+      setClosedAutoKeys((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      });
+    } else {
+      setOpenTafsirKeys((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      });
     }
-    setOpenTafsirKey(key);
+
     if (tafsirBySurah[s]) return;
 
     setLoadingTafsirSurah(s);
@@ -95,25 +149,53 @@ export function MushafTranslationPane({
     }
   };
 
+  const proseSizeClass =
+    tafsirSettings.fontSize === 'sm'
+      ? 'text-[0.82rem] sm:text-[0.84rem]'
+      : tafsirSettings.fontSize === 'lg'
+        ? 'text-[1rem] sm:text-[1.05rem]'
+        : 'text-[0.88rem] sm:text-[0.94rem]';
+
+  const tafsirSizeClass =
+    tafsirSettings.fontSize === 'sm'
+      ? 'text-[0.8rem]'
+      : tafsirSettings.fontSize === 'lg'
+        ? 'text-[0.96rem]'
+        : 'text-[0.86rem]';
+
   return (
-    <div className="flex flex-col gap-3">
-      {/* Compact reading bar inside translation mode */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-[0.76rem] font-semibold text-[var(--mut)]">
+    <div className="flex flex-col gap-2.5 sm:gap-3">
+      {/* Compact reading bar inside translation & tafsir mode */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <span className="text-[0.74rem] sm:text-[0.76rem] font-semibold text-[var(--mut)]">
           Terjemah &amp; Tafsir Kemenag RI
         </span>
-        <button
-          type="button"
-          onClick={() => setShowLatin((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[0.76rem] font-bold transition-colors ${
-            showLatin
-              ? 'bg-[var(--soft)] border-[var(--p)] text-[var(--p2)]'
-              : 'bg-[var(--card)] border-[var(--line)] text-[var(--mut)]'
-          }`}
-        >
-          <Icon name="type" />
-          {showLatin ? 'Latin Aktif' : 'Tampilkan Latin'}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowLatin((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 min-h-[34px] text-[0.74rem] font-extrabold transition-colors ${
+              showLatin
+                ? 'bg-[#528807] border-[#3c6704] text-white shadow-xs'
+                : 'bg-[var(--card)] border-[var(--line)] text-[var(--mut)] hover:border-[#7cb518]'
+            }`}
+          >
+            <Icon name="type" />
+            {showLatin ? 'Latin Aktif' : 'Latin'}
+          </button>
+
+          {onOpenTafsirSettings && (
+            <button
+              type="button"
+              onClick={onOpenTafsirSettings}
+              aria-label="Atur tampilan tafsir dan terjemahan"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 min-h-[34px] text-[0.74rem] font-extrabold text-[var(--ink)] hover:border-[var(--p)] transition-colors"
+            >
+              <Icon name="sliders" className="text-[var(--p2)]" />
+              Atur Tafsir
+            </button>
+          )}
+        </div>
       </div>
 
       {transError && (
@@ -136,7 +218,9 @@ export function MushafTranslationPane({
         const surahData = translations[s];
         const ayahTrans = surahData?.ayatByNumber?.[a];
         const isCurrentAudio = activeAudioSurah === s && activeAudioAyah === a;
-        const isTafsirOpen = openTafsirKey === key;
+        const isTafsirOpen =
+          tafsirSettings.enabled &&
+          (tafsirSettings.autoExpand ? !closedAutoKeys.has(key) : openTafsirKeys.has(key));
         const tafsirText = tafsirBySurah[s]?.[a];
         const isBlurred =
           isMemorizeMasked &&
@@ -146,10 +230,10 @@ export function MushafTranslationPane({
         return (
           <div key={key} className="flex flex-col gap-2.5">
             {a === 1 && (
-              <div className="rounded-[20px] border border-[#c9a54a]/50 bg-[var(--soft)] px-4 py-3 text-center shadow-[var(--sh)]">
+              <div className="rounded-[20px] bg-[#fbf3df] dark:bg-[#24384a] text-[#3a3a2a] dark:text-[#f4f8ff] shadow-[0_4px_0_#e2d2a8] dark:shadow-[0_4px_0_#13202d] px-3.5 py-3 text-center">
                 <div className="flex items-center justify-center gap-2 flex-wrap">
-                  <b className="text-[1rem] font-extrabold text-[var(--ink)]">{sName(s)}</b>
-                  <span className="text-[0.8rem] text-[var(--mut)]">·</span>
+                  <b className="text-[0.98rem] font-extrabold">{sName(s)}</b>
+                  <span className="opacity-60">·</span>
                   <span
                     className="text-[1.35rem] leading-none"
                     style={{ fontFamily: 'var(--ar)', direction: 'rtl' }}
@@ -157,14 +241,14 @@ export function MushafTranslationPane({
                     سورة {AR[s - 1]}
                   </span>
                 </div>
-                {surahData && (
-                  <p className="text-[0.76rem] text-[var(--mut)] mt-0.5">
+                {tafsirSettings.showSourceMeta && surahData && (
+                  <p className="text-[0.75rem] opacity-75 mt-0.5">
                     {surahData.arti} · {surahData.tempatTurun} · {surahData.jumlahAyat} ayat
                   </p>
                 )}
                 {s !== 1 && s !== 9 && (
                   <p
-                    className="mt-2 pt-2 border-t border-[var(--line)] text-[1.4rem] leading-[1.9] text-[var(--ink)]"
+                    className="mt-2 pt-2 border-t border-black/10 dark:border-white/10 text-[1.35rem] leading-[1.85]"
                     style={{ fontFamily: 'var(--ar)', direction: 'rtl' }}
                   >
                     {BSM}
@@ -176,16 +260,16 @@ export function MushafTranslationPane({
             <article
               data-s={s}
               data-a={a}
-              className={`rounded-[20px] border p-3.5 sm:p-4 shadow-[var(--sh)] transition-colors ${
+              className={`rounded-[20px] border p-3 sm:p-4 shadow-[var(--sh)] transition-colors ${
                 isCurrentAudio
                   ? 'border-[var(--p)] bg-[var(--soft)]'
                   : 'border-[var(--line)] bg-[var(--card)]'
               }`}
             >
               {/* Header Strip */}
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)]/70">
-                <span className="inline-flex items-center gap-1.5 text-[0.82rem] font-extrabold text-[var(--p2)] tabular">
-                  <span className="grid place-items-center min-w-[34px] h-7 px-2 rounded-lg bg-[var(--soft)] border border-[var(--p)]/30">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)]/70">
+                <span className="inline-flex items-center gap-1.5 text-[0.8rem] font-extrabold text-[var(--p2)] tabular min-w-0">
+                  <span className="grid place-items-center min-w-[34px] h-7 px-2 rounded-lg bg-[var(--soft)] border border-[var(--p)]/30 shrink-0">
                     {s}:{a}
                   </span>
                   <span className="text-[var(--mut)] font-semibold truncate">{sName(s)}</span>
@@ -196,41 +280,43 @@ export function MushafTranslationPane({
                     type="button"
                     onClick={() => onPlayAyah(s, a)}
                     aria-label={isCurrentAudio && isAudioPlaying ? 'Jeda ayat' : `Putar ayat ${s}:${a}`}
-                    className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl border text-[0.76rem] font-bold transition-colors ${
+                    className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl border text-[0.74rem] font-extrabold transition-colors ${
                       isCurrentAudio && isAudioPlaying
-                        ? 'bg-[var(--deep)] text-white border-[var(--deep)]'
-                        : 'bg-[var(--bg)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--p)]'
+                        ? 'bg-[#528807] text-white border-[#3c6704]'
+                        : 'bg-[var(--bg)] text-[var(--ink)] border-[var(--line)] hover:border-[#7cb518]'
                     }`}
                   >
                     <Icon name={isCurrentAudio && isAudioPlaying ? 'pause' : 'play'} />
                     {isCurrentAudio && isAudioPlaying ? 'Jeda' : 'Dengar'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTafsir(s, a)}
-                    aria-expanded={isTafsirOpen}
-                    className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl border text-[0.76rem] font-bold transition-colors ${
-                      isTafsirOpen
-                        ? 'bg-[var(--p)] text-white border-[var(--p)]'
-                        : 'bg-[var(--bg)] text-[var(--p2)] border-[var(--line)] hover:border-[var(--p)]'
-                    }`}
-                  >
-                    <Icon name="book" />
-                    {isTafsirOpen ? 'Tutup' : 'Tafsir'}
-                  </button>
+                  {tafsirSettings.enabled && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTafsir(s, a)}
+                      aria-expanded={isTafsirOpen}
+                      className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl border text-[0.74rem] font-extrabold transition-colors ${
+                        isTafsirOpen
+                          ? 'bg-[#528807] text-white border-[#3c6704]'
+                          : 'bg-[var(--bg)] text-[var(--p2)] border-[var(--line)] hover:border-[#7cb518]'
+                      }`}
+                    >
+                      <Icon name="book" />
+                      {isTafsirOpen ? 'Tutup' : 'Tafsir'}
+                    </button>
+                  )}
                 </div>
               </div>
 
               {/* Arabic Text */}
               <p
                 onClick={isMemorizeMasked ? () => onTogglePeekAyah(key) : undefined}
-                className={`mt-3 text-right leading-[2.15] text-[var(--ink)] transition-all ${
+                className={`mt-2.5 text-right leading-[2.1] text-[var(--ink)] transition-all ${
                   isBlurred ? 'blur-mem select-none cursor-pointer' : ''
                 }`}
                 style={{
                   fontFamily: 'var(--ar)',
-                  fontSize: 'calc(clamp(1.45rem, 5.2vw, 1.9rem) * var(--fs, 1))',
+                  fontSize: 'calc(clamp(1.4rem, 5vw, 1.88rem) * var(--fs, 1))',
                   direction: 'rtl',
                 }}
               >
@@ -239,34 +325,47 @@ export function MushafTranslationPane({
 
               {/* Optional Transliteration */}
               {showLatin && ayahTrans?.teksLatin && (
-                <p className="mt-2 text-[0.84rem] italic text-[var(--p2)] leading-relaxed">
+                <p className="mt-2 text-[0.82rem] italic text-[var(--p2)] leading-relaxed">
                   {ayahTrans.teksLatin}
                 </p>
               )}
 
               {/* Indonesian Translation */}
-              <div className="mt-2.5 text-[0.9rem] sm:text-[0.94rem] text-[var(--ink)] leading-relaxed">
-                {ayahTrans ? (
-                  <p>{ayahTrans.teksIndonesia}</p>
-                ) : loadingTrans ? (
-                  <div className="flex flex-col gap-1.5 py-1">
-                    <div className="h-3.5 w-full rounded bg-[var(--line)]/70 animate-pulse" />
-                    <div className="h-3.5 w-3/4 rounded bg-[var(--line)]/70 animate-pulse" />
-                  </div>
-                ) : (
-                  <p className="text-[var(--mut)] text-[0.84rem]">
-                    Terjemahan belum dimuat.
-                  </p>
-                )}
-              </div>
+              {tafsirSettings.showTranslation && (
+                <div className={`mt-2 ${proseSizeClass} text-[var(--ink)] leading-relaxed`}>
+                  {ayahTrans ? (
+                    <p>{ayahTrans.teksIndonesia}</p>
+                  ) : loadingTrans ? (
+                    <div className="flex flex-col gap-1.5 py-1">
+                      <div className="h-3.5 w-full rounded bg-[var(--line)]/70 animate-pulse" />
+                      <div className="h-3.5 w-3/4 rounded bg-[var(--line)]/70 animate-pulse" />
+                    </div>
+                  ) : (
+                    <p className="text-[var(--mut)] text-[0.84rem]">
+                      Terjemahan belum dimuat.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Inline Tafsir Panel */}
               {isTafsirOpen && (
-                <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5 text-[0.86rem] leading-relaxed">
+                <div
+                  className={`mt-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 sm:p-3.5 ${tafsirSizeClass} leading-relaxed`}
+                >
                   <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-[var(--line)]">
-                    <b className="text-[0.84rem] font-extrabold text-[var(--p2)]">
+                    <b className="text-[0.82rem] font-extrabold text-[var(--p2)]">
                       Tafsir Kemenag · {sName(s)} Ayat {a}
                     </b>
+                    {onOpenTafsirSettings && (
+                      <button
+                        type="button"
+                        onClick={onOpenTafsirSettings}
+                        className="text-[0.74rem] font-bold text-[var(--mut)] hover:text-[var(--p2)]"
+                      >
+                        Atur
+                      </button>
+                    )}
                   </div>
                   {loadingTafsirSurah === s && !tafsirText ? (
                     <p className="text-[var(--mut)]">Memuat tafsir ayat...</p>
@@ -277,10 +376,7 @@ export function MushafTranslationPane({
                       <span>Tafsir tidak dapat dimuat saat ini.</span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setOpenTafsirKey(null);
-                          window.setTimeout(() => void handleToggleTafsir(s, a), 50);
-                        }}
+                        onClick={() => void handleToggleTafsir(s, a)}
                         className="font-bold text-[var(--p2)] underline"
                       >
                         Muat ulang
