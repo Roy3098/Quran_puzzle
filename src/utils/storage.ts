@@ -30,6 +30,7 @@ export const DEF_PROFILE: Profile = {
   fs: 1,
   last: 0,
   perfect: 0,
+  miniGameScore: 0,
   badges: [],
   rq: 'Alafasy_128kbps',
   isPublic: true,

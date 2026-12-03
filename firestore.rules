@@ -33,6 +33,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isValidAvatar(av) {
+      return av in ['crescent', 'star8', 'mosque', 'book', 'sprout', 'flame', 'trophy', 'target'];
+    }
+
     function isValidUserAccount(data) {
       return data.keys().hasAll([
           'uid',
@@ -66,6 +70,7 @@ service cloud.firestore {
           'rq',
           'lastPage',
           'perfectCount',
+          'miniGameScore',
           'badges',
           'completedPages',
           'browseMode',
@@ -83,7 +88,7 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 40
-        && data.avatar in ['crescent', 'star8', 'mosque', 'book', 'sprout', 'flame', 'trophy', 'target']
+        && isValidAvatar(data.avatar)
         && data.target in [20, 50, 100, 200]
         && data.sound is bool
         && data.theme in ['auto', 'light', 'dark']
@@ -99,6 +104,7 @@ service cloud.firestore {
         && data.perfectCount is int
         && data.perfectCount >= 0
         && data.perfectCount <= 100000
+        && (!('miniGameScore' in data) || ((data.miniGameScore is int || data.miniGameScore is float) && data.miniGameScore >= 0 && data.miniGameScore <= 100000000))
         && data.badges is list
         && data.badges.size() <= 10
         && (data.badges.size() == 0 || data.badges[0] is string)
@@ -187,6 +193,7 @@ service cloud.firestore {
           'level',
           'pagesDone',
           'totalStars',
+          'miniGameScore',
           'target',
           'isPublic',
           'updatedAt'
@@ -197,7 +204,7 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 40
-        && data.avatar in ['crescent', 'star8', 'mosque', 'book', 'sprout', 'flame', 'trophy', 'target']
+        && isValidAvatar(data.avatar)
         && data.level is int
         && data.level >= 1
         && data.level <= 10000
@@ -207,8 +214,44 @@ service cloud.firestore {
         && (data.totalStars is int || data.totalStars is float)
         && data.totalStars >= 0
         && data.totalStars <= 100000000
+        && (!('miniGameScore' in data) || ((data.miniGameScore is int || data.miniGameScore is float) && data.miniGameScore >= 0 && data.miniGameScore <= 100000000))
         && data.target in [20, 50, 100, 200]
         && data.isPublic is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll([
+          'fromUid',
+          'fromName',
+          'fromAvatar',
+          'toUid',
+          'toName',
+          'toAvatar',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid',
+          'fromName',
+          'fromAvatar',
+          'toUid',
+          'toName',
+          'toAvatar',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 40
+        && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 40
+        && isValidAvatar(data.fromAvatar)
+        && isValidAvatar(data.toAvatar)
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -240,6 +283,7 @@ service cloud.firestore {
           'rq',
           'lastPage',
           'perfectCount',
+          'miniGameScore',
           'badges',
           'completedPages',
           'browseMode',
@@ -329,11 +373,43 @@ service cloud.firestore {
           'level',
           'pagesDone',
           'totalStars',
+          'miniGameScore',
           'target',
           'isPublic',
           'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+    }
+
+    match /friendRequests/{requestId} {
+      allow get: if isValidId(requestId)
+        && isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isVerified()
+        && isValidFriendRequest(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().toUid != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/publicProfiles/$(incoming().toUid));
+      allow update: if isValidId(requestId)
+        && isVerified()
+        && isValidFriendRequest(incoming())
+        && existing().status == 'pending'
+        && existing().toUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status in ['accepted', 'declined']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId)
+        && isVerified()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
     }
   }
 }

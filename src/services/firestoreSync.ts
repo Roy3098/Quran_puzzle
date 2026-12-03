@@ -20,6 +20,8 @@ import type {
   BrowseMode,
   DailyEntry,
   DailyLog,
+  FriendRequest,
+  FriendRequestStatus,
   MemorizationProject,
   Profile,
   ProgressStore,
@@ -34,8 +36,8 @@ import { AVS, DEF_PROFILE, levelOf, pagesDone, totalXp } from '../utils/storage'
 const VALID_AVATARS = new Set<AvatarId>(AVS.map(([id]) => id));
 const VALID_TARGETS = new Set([20, 50, 100, 200]);
 const VALID_THEMES = new Set<ThemeMode>(['auto', 'light', 'dark']);
-const VALID_MODES = new Set<BrowseMode>(['juz', 'surah', 'page']);
 const VALID_STATUS = new Set<ProjectStatus>(['aktif', 'jeda', 'selesai']);
+const VALID_FR_STATUS = new Set<FriendRequestStatus>(['pending', 'accepted', 'declined']);
 
 export function sanitizeDisplayName(raw: string | null | undefined): string {
   const cleaned = (raw || '').trim().slice(0, 40);
@@ -70,9 +72,7 @@ export function sanitizeQari(raw: unknown): string {
 }
 
 export function sanitizeBrowseMode(raw: unknown): BrowseMode {
-  return typeof raw === 'string' && VALID_MODES.has(raw as BrowseMode)
-    ? (raw as BrowseMode)
-    : 'juz';
+  return raw === 'surah' || raw === 'page' ? raw : 'juz';
 }
 
 export function extractCompletedPages(st: ProgressStore): number[] {
@@ -81,7 +81,7 @@ export function extractCompletedPages(st: ProgressStore): number[] {
 
 export function buildProgressStoreFromCloud(
   completedPages: number[],
-  browseMode: BrowseMode,
+  browseMode: unknown,
   learnRead: boolean,
 ): ProgressStore {
   const next: ProgressStore = {
@@ -153,6 +153,7 @@ export async function ensureUserAccount(
       const isPublic = regPrefs?.isPublic ?? seedProfile.isPublic ?? true;
       const lastPage = Math.floor(clampNum(seedProfile.last, 0, 604));
       const perfectCount = Math.floor(clampNum(seedProfile.perfect, 0, 100000));
+      const miniGameScore = Math.floor(clampNum(seedProfile.miniGameScore, 0, 100000000));
 
       await setDoc(userRef, {
         uid: user.uid,
@@ -166,6 +167,7 @@ export async function ensureUserAccount(
         rq: sanitizeQari(seedProfile.rq),
         lastPage,
         perfectCount,
+        miniGameScore,
         badges,
         completedPages,
         browseMode: sanitizeBrowseMode(seedSt.mode),
@@ -175,7 +177,6 @@ export async function ensureUserAccount(
         updatedAt: serverTimestamp(),
       });
 
-      // Seed local daily logs if any existed before sign-in
       const logEntries = Object.entries(seedLog).filter(([dateKey]) =>
         /^\d{4}-\d{2}-\d{2}$/.test(dateKey),
       );
@@ -206,12 +207,12 @@ export async function ensureUserAccount(
         level: levelOf(xp),
         pagesDone: completedPages.length,
         totalStars: xp,
+        miniGameScore,
         target,
         isPublic,
         updatedAt: serverTimestamp(),
       });
     } else {
-      // Ensure public profile doc exists cleanly in sync
       const data = snap.data();
       const pubRef = doc(db, 'publicProfiles', user.uid);
       const pubSnap = await getDoc(pubRef);
@@ -223,6 +224,7 @@ export async function ensureUserAccount(
           level: 1,
           pagesDone: Array.isArray(data.completedPages) ? data.completedPages.length : 0,
           totalStars: 0,
+          miniGameScore: Math.floor(clampNum(data.miniGameScore, 0, 100000000)),
           target: sanitizeTarget(data.target),
           isPublic: Boolean(data.isPublic),
           updatedAt: serverTimestamp(),
@@ -253,6 +255,7 @@ export function subscribeUserAccount(
         fs: sanitizeFontScale(d.fs),
         last: Math.floor(clampNum(d.lastPage, 0, 604)),
         perfect: Math.floor(clampNum(d.perfectCount, 0, 100000)),
+        miniGameScore: Math.floor(clampNum(d.miniGameScore, 0, 100000000)),
         badges: Array.isArray(d.badges) ? sanitizeBadges(d.badges) : [],
         rq: sanitizeQari(d.rq),
         isPublic: d.isPublic !== false,
@@ -352,6 +355,7 @@ export function subscribePublicDirectory(
           level: Math.max(1, Math.floor(Number(d.level) || 1)),
           pagesDone: Math.floor(clampNum(d.pagesDone, 0, 604)),
           totalStars: Math.max(0, Number(d.totalStars) || 0),
+          miniGameScore: Math.max(0, Number(d.miniGameScore) || 0),
           target: sanitizeTarget(d.target),
           isPublic: Boolean(d.isPublic),
         });
@@ -363,6 +367,122 @@ export function subscribePublicDirectory(
       handleFirestoreError(error, OperationType.LIST, path);
     },
   );
+}
+
+export function subscribeFriendRequests(
+  uid: string,
+  onData: (requests: FriendRequest[]) => void,
+): Unsubscribe {
+  const path = 'friendRequests';
+  let incomingMap: Record<string, FriendRequest> = {};
+  let outgoingMap: Record<string, FriendRequest> = {};
+
+  const emit = () => {
+    const merged = new Map<string, FriendRequest>();
+    Object.values(incomingMap).forEach((r) => merged.set(r.id, r));
+    Object.values(outgoingMap).forEach((r) => merged.set(r.id, r));
+    onData(Array.from(merged.values()));
+  };
+
+  const toReq = (docSnap: { id: string; data: () => Record<string, unknown> }): FriendRequest => {
+    const d = docSnap.data();
+    const status: FriendRequestStatus = VALID_FR_STATUS.has(d.status as FriendRequestStatus)
+      ? (d.status as FriendRequestStatus)
+      : 'pending';
+    return {
+      id: docSnap.id,
+      fromUid: String(d.fromUid || ''),
+      fromName: sanitizeDisplayName(d.fromName as string),
+      fromAvatar: sanitizeAvatar(d.fromAvatar),
+      toUid: String(d.toUid || ''),
+      toName: sanitizeDisplayName(d.toName as string),
+      toAvatar: sanitizeAvatar(d.toAvatar),
+      status,
+    };
+  };
+
+  const unsubIn = onSnapshot(
+    query(collection(db, 'friendRequests'), where('toUid', '==', uid)),
+    (snap) => {
+      const next: Record<string, FriendRequest> = {};
+      snap.forEach((docSnap) => {
+        next[docSnap.id] = toReq(docSnap);
+      });
+      incomingMap = next;
+      emit();
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    },
+  );
+
+  const unsubOut = onSnapshot(
+    query(collection(db, 'friendRequests'), where('fromUid', '==', uid)),
+    (snap) => {
+      const next: Record<string, FriendRequest> = {};
+      snap.forEach((docSnap) => {
+        next[docSnap.id] = toReq(docSnap);
+      });
+      outgoingMap = next;
+      emit();
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    },
+  );
+
+  return () => {
+    unsubIn();
+    unsubOut();
+  };
+}
+
+export async function sendFriendRequest(
+  fromUser: { uid: string; name: string; avatar: AvatarId },
+  toUser: { uid: string; name: string; avatar: AvatarId },
+): Promise<void> {
+  if (fromUser.uid === toUser.uid) return;
+  const reqId = `fr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const path = `friendRequests/${reqId}`;
+  try {
+    await setDoc(doc(db, 'friendRequests', reqId), {
+      fromUid: fromUser.uid,
+      fromName: sanitizeDisplayName(fromUser.name),
+      fromAvatar: sanitizeAvatar(fromUser.avatar),
+      toUid: toUser.uid,
+      toName: sanitizeDisplayName(toUser.name),
+      toAvatar: sanitizeAvatar(toUser.avatar),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function respondFriendRequest(
+  requestId: string,
+  status: 'accepted' | 'declined',
+): Promise<void> {
+  const path = `friendRequests/${requestId}`;
+  try {
+    await updateDoc(doc(db, 'friendRequests', requestId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function removeFriendRequest(requestId: string): Promise<void> {
+  const path = `friendRequests/${requestId}`;
+  try {
+    await deleteDoc(doc(db, 'friendRequests', requestId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
 }
 
 export async function syncUserStateToCloud(
@@ -379,6 +499,7 @@ export async function syncUserStateToCloud(
   const target = sanitizeTarget(profile.target);
   const xp = totalXp(log);
   const pd = pagesDone(st);
+  const miniGameScore = Math.floor(clampNum(profile.miniGameScore, 0, 100000000));
 
   try {
     await updateDoc(doc(db, 'users', uid), {
@@ -391,6 +512,7 @@ export async function syncUserStateToCloud(
       rq: sanitizeQari(profile.rq),
       lastPage: Math.floor(clampNum(profile.last, 0, 604)),
       perfectCount: Math.floor(clampNum(profile.perfect, 0, 100000)),
+      miniGameScore,
       badges: sanitizeBadges(profile.badges),
       completedPages,
       browseMode: sanitizeBrowseMode(st.mode),
@@ -409,6 +531,7 @@ export async function syncUserStateToCloud(
       level: levelOf(xp),
       pagesDone: pd,
       totalStars: xp,
+      miniGameScore,
       target,
       isPublic: Boolean(profile.isPublic),
       updatedAt: serverTimestamp(),
@@ -560,6 +683,7 @@ export async function resetUserCloudProgress(
       rq: sanitizeQari(profile.rq),
       lastPage: 0,
       perfectCount: 0,
+      miniGameScore: 0,
       badges: [],
       completedPages: [],
       browseMode: 'juz',
@@ -574,6 +698,7 @@ export async function resetUserCloudProgress(
       level: 1,
       pagesDone: 0,
       totalStars: 0,
+      miniGameScore: 0,
       target: sanitizeTarget(profile.target),
       isPublic: Boolean(profile.isPublic),
       updatedAt: serverTimestamp(),

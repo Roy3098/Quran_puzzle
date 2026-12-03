@@ -263,6 +263,34 @@ export function Icon({
             <path d="M11.5 11.5L20 3M17 6l2.5 2.5M14.5 8.5l2 2" />
           </>
         );
+      case 'quran':
+        return (
+          <>
+            <path d="M12 6.2C9.8 4.8 6.8 4.4 4 5.1v10.2c2.8-.7 5.8-.3 8 1.2 2.2-1.5 5.2-1.9 8-1.2V5.1c-2.8-.7-5.8-.3-8 1.1z" />
+            <path d="M12 6.2v10.3" />
+            <path d="M7.5 19.5L12 16.5l4.5 3" />
+            <path d="M7 9h2.5M14.5 9H17" />
+          </>
+        );
+      case 'chevronright':
+        return <path d="M9 5l7 7-7 7" />;
+      case 'gamepad':
+        return (
+          <>
+            <rect x="3" y="7" width="18" height="10" rx="5" />
+            <path d="M8.5 10v4M6.5 12h4" />
+            <circle cx="15.5" cy="11" r="1" fill="currentColor" />
+            <circle cx="17.5" cy="13" r="1" fill="currentColor" />
+          </>
+        );
+      case 'userplus':
+        return (
+          <>
+            <circle cx="9.5" cy="8.5" r="3.5" />
+            <path d="M3 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6" />
+            <path d="M19 8v6M16 11h6" />
+          </>
+        );
     }
   };
 

@@ -1,55 +1,67 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "KFGQPC Uthmanic Script HAFS";
+  src: url("/fonts/kfgqpc-uthmanic-hafs.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg: #eef3f1;
-  --card: #ffffff;
-  --ink: #10261f;
-  --mut: #5d7169;
-  --p: #0e9f7e;
-  --p2: #0a7a60;
-  --deep: #0b3d35;
-  --acc: #e3a52f;
-  --pink: #e5566f;
-  --line: #dbe5e0;
-  --soft: #e2f3ed;
-  --paper: #fbf8ef;
-  --navbg: rgba(255, 255, 255, 0.9);
-  --sh: 0 1px 2px rgba(16, 38, 31, 0.05), 0 6px 18px rgba(16, 38, 31, 0.05);
+  --bg: #fbf6e8;
+  --card: #fffdf7;
+  --ink: #0b2e24;
+  --mut: #537066;
+  --p: #0b7a5e;
+  --p2: #085945;
+  --deep: #084738;
+  --acc: #f2b627;
+  --pink: #df5268;
+  --line: #e4dac0;
+  --soft: #e9f4ee;
+  --paper: #fdf9ed;
+  --navbg: rgba(255, 253, 247, 0.92);
+  --sh: 0 2px 4px rgba(8, 71, 56, 0.05), 0 8px 20px rgba(8, 71, 56, 0.06);
   --fs: 1;
   --hd: "Bricolage Grotesque", system-ui, sans-serif;
-  --ar: "Amiri", "Traditional Arabic", "Scheherazade New", serif;
+  --ar: "KFGQPC Uthmanic Script HAFS", "Amiri", "Traditional Arabic", serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0a1412;
-    --card: #112019;
-    --ink: #e6f1ec;
-    --mut: #8fa69c;
-    --p: #2cc9a0;
-    --p2: #1da784;
-    --line: #21352d;
-    --soft: #15291f;
-    --paper: #17231d;
-    --navbg: rgba(17, 32, 25, 0.92);
-    --sh: 0 6px 20px rgba(0, 0, 0, 0.35);
+    --bg: #071a14;
+    --card: #0d271f;
+    --ink: #f4f0e4;
+    --mut: #95b1a6;
+    --p: #1ba882;
+    --p2: #158b6b;
+    --deep: #063529;
+    --acc: #f5be35;
+    --line: #1d3c31;
+    --soft: #123328;
+    --paper: #102b22;
+    --navbg: rgba(13, 39, 31, 0.94);
+    --sh: 0 6px 20px rgba(0, 0, 0, 0.4);
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0a1412;
-  --card: #112019;
-  --ink: #e6f1ec;
-  --mut: #8fa69c;
-  --p: #2cc9a0;
-  --p2: #1da784;
-  --line: #21352d;
-  --soft: #15291f;
-  --paper: #17231d;
-  --navbg: rgba(17, 32, 25, 0.92);
-  --sh: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --bg: #071a14;
+  --card: #0d271f;
+  --ink: #f4f0e4;
+  --mut: #95b1a6;
+  --p: #1ba882;
+  --p2: #158b6b;
+  --deep: #063529;
+  --acc: #f5be35;
+  --line: #1d3c31;
+  --soft: #123328;
+  --paper: #102b22;
+  --navbg: rgba(13, 39, 31, 0.94);
+  --sh: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
 
 html {

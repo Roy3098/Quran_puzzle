@@ -1,21 +1,25 @@
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthView } from './components/AuthView';
-import { AwardsView } from './components/AwardsView';
+import { CompeteView } from './components/CompeteView';
 import { GameView } from './components/GameView';
 import { HomeView } from './components/HomeView';
 import { Avatar, Icon } from './components/Icons';
 import { LearnView } from './components/LearnView';
 import { LevelsView } from './components/LevelsView';
+import { MiniGamesView } from './components/MiniGamesView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
-import { StatsView } from './components/StatsView';
 import { auth } from './firebase';
 import {
   createMemorizationProject,
   deleteMemorizationProject,
   ensureUserAccount,
+  removeFriendRequest,
   resetUserCloudProgress,
+  respondFriendRequest,
+  sendFriendRequest,
   subscribeDailyLogs,
+  subscribeFriendRequests,
   subscribeProjects,
   subscribePublicDirectory,
   subscribeUserAccount,
@@ -27,6 +31,7 @@ import {
 import type {
   BrowseMode,
   DailyLog,
+  FriendRequest,
   IconName,
   LevelsContext,
   MemorizationProject,
@@ -54,9 +59,9 @@ import {
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Beranda', icon: 'home' },
-  { id: 'learn', label: 'Belajar', icon: 'book' },
-  { id: 'stats', label: 'Statistik', icon: 'chart' },
-  { id: 'awards', label: 'Pencapaian', icon: 'award' },
+  { id: 'quran', label: 'My Quran', icon: 'quran' },
+  { id: 'games', label: 'Mini Game', icon: 'gamepad' },
+  { id: 'compete', label: 'Kompetisi', icon: 'trophy' },
   { id: 'profile', label: 'Profil', icon: 'user' },
 ];
 
@@ -80,16 +85,17 @@ export default function App() {
 
   const [projects, setProjects] = useState<MemorizationProject[]>([]);
   const [directoryUsers, setDirectoryUsers] = useState<PublicUserProfile[]>([]);
+  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
 
   const [tab, setTab] = useState<NavTab>('home');
-  const [profileSection, setProfileSection] = useState<ProfileSection>('settings');
+  const [profileSection, setProfileSection] = useState<ProfileSection>('menu');
   const [levelsCtx, setLevelsCtx] = useState<LevelsContext | null>(null);
   const [filterJuz, setFilterJuz] = useState(0);
   const [filterSurah, setFilterSurah] = useState(0);
   const [activeGame, setActiveGame] = useState<{
     page: number;
     readMode: boolean;
-    returnTo: 'home' | 'learn' | 'levels' | 'profile';
+    returnTo: 'home' | 'quran' | 'levels' | 'profile';
   } | null>(null);
 
   const [toastMsg, setToastMsg] = useState('');
@@ -140,6 +146,7 @@ export default function App() {
           setCloudReady(false);
           setProjects([]);
           setDirectoryUsers([]);
+          setFriendRequests([]);
         }
       },
       (err) => {
@@ -161,6 +168,7 @@ export default function App() {
     let unsubLogs: (() => void) | undefined;
     let unsubProjects: (() => void) | undefined;
     let unsubDirectory: (() => void) | undefined;
+    let unsubFriends: (() => void) | undefined;
 
     (async () => {
       await ensureUserAccount(authUser, pendingRegPrefsRef.current, {
@@ -191,6 +199,10 @@ export default function App() {
       unsubDirectory = subscribePublicDirectory((nextUsers) => {
         setDirectoryUsers(nextUsers);
       });
+
+      unsubFriends = subscribeFriendRequests(authUser.uid, (nextReqs) => {
+        setFriendRequests(nextReqs);
+      });
     })();
 
     return () => {
@@ -199,6 +211,7 @@ export default function App() {
       unsubLogs?.();
       unsubProjects?.();
       unsubDirectory?.();
+      unsubFriends?.();
     };
   }, [authReady, authUser]);
 
@@ -217,8 +230,8 @@ export default function App() {
 
   const handleNavigate = (nextTab: NavTab, section?: ProfileSection) => {
     setTab(nextTab);
-    if (nextTab === 'profile' && section) {
-      setProfileSection(section);
+    if (nextTab === 'profile') {
+      setProfileSection(section ?? 'menu');
     }
     setLevelsCtx(null);
     window.scrollTo(0, 0);
@@ -227,7 +240,7 @@ export default function App() {
   const handlePlayPage = (
     page: number,
     read: boolean,
-    returnTo: 'home' | 'learn' | 'levels' | 'profile',
+    returnTo: 'home' | 'quran' | 'levels' | 'profile',
   ) => {
     setActiveGame({ page, readMode: read, returnTo });
   };
@@ -335,27 +348,6 @@ export default function App() {
     syncStateIfSignedIn(profileRef.current, nextSt, logRef.current);
   };
 
-  const handleImportBackup = async (data: {
-    st: ProgressStore;
-    P: Profile;
-    log: DailyLog;
-  }) => {
-    stRef.current = data.st;
-    profileRef.current = data.P;
-    logRef.current = data.log;
-    setSt(data.st);
-    setProfile(data.P);
-    setLog(data.log);
-
-    if (authUser && authUser.emailVerified && cloudReady) {
-      await syncUserStateToCloud(authUser.uid, data.P, data.st, data.log);
-      const entries = Object.entries(data.log).filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(k));
-      for (const [k, entry] of entries) {
-        await syncDailyLogToCloud(authUser.uid, k, entry);
-      }
-    }
-  };
-
   const handleResetAll = async () => {
     const freshProfile: Profile = {
       ...DEF_PROFILE,
@@ -378,6 +370,7 @@ export default function App() {
     setGuestMode(false);
     setShowAuthModal(false);
     setTab('home');
+    setProfileSection('menu');
     showToast('Anda telah keluar dari akun');
   };
 
@@ -453,7 +446,7 @@ export default function App() {
 
   const streak = calcStreak(log);
   const lvl = levelOf(totalXp(log));
-  const activeNavTab: NavTab = levelsCtx ? 'learn' : tab;
+  const activeNavTab: NavTab = levelsCtx ? 'quran' : tab;
 
   return (
     <>
@@ -500,7 +493,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => handleNavigate('profile')}
+              onClick={() => handleNavigate('profile', 'menu')}
               className="sidebar-profile"
             >
               <Avatar avatar={profile.av} />
@@ -542,7 +535,7 @@ export default function App() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleNavigate('profile')}
+                  onClick={() => handleNavigate('profile', 'menu')}
                   className="inline-flex items-center gap-1.5 bg-[var(--card)] border border-[var(--line)] rounded-xl pl-1.5 pr-3 py-1 text-[0.85rem] font-bold min-h-[38px]"
                 >
                   <Avatar avatar={profile.av} size="sm" />
@@ -563,7 +556,7 @@ export default function App() {
                 />
               )}
 
-              {tab === 'learn' && !levelsCtx && (
+              {tab === 'quran' && !levelsCtx && (
                 <LearnView
                   st={st}
                   learnRead={learnRead}
@@ -590,16 +583,67 @@ export default function App() {
                   learnRead={learnRead}
                   onBack={() => {
                     setLevelsCtx(null);
-                    setTab('learn');
+                    setTab('quran');
                     window.scrollTo(0, 0);
                   }}
                   onPlayPage={(p, rd, origin) => handlePlayPage(p, rd, origin)}
                 />
               )}
 
-              {tab === 'stats' && !levelsCtx && <StatsView st={st} profile={profile} log={log} />}
+              {tab === 'games' && !levelsCtx && (
+                <MiniGamesView
+                  st={st}
+                  projects={projects}
+                  qari={profile.rq}
+                  bestMiniGameScore={profile.miniGameScore || 0}
+                  onRecordAnswer={(correct, starsEarned) => {
+                    handleRecordProgress(correct ? { c: 1, s: starsEarned } : { x: 1 });
+                  }}
+                  onFinishGame={(roundScore) => {
+                    if (roundScore > 0) {
+                      handleUpdateProfile({
+                        miniGameScore: (profileRef.current.miniGameScore || 0) + roundScore,
+                      });
+                    }
+                  }}
+                  onPlayTone={(freq, dur) => playTone(profile.sound, freq, dur)}
+                  onGoLearn={() => handleNavigate('quran')}
+                  onToast={showToast}
+                />
+              )}
 
-              {tab === 'awards' && !levelsCtx && <AwardsView st={st} profile={profile} log={log} />}
+              {tab === 'compete' && !levelsCtx && (
+                <CompeteView
+                  isAuthenticated={isVerifiedSignedIn}
+                  currentUid={authUser?.uid || null}
+                  directoryUsers={directoryUsers}
+                  friendRequests={friendRequests}
+                  onSendFriendRequest={async (toUser) => {
+                    if (!authUser) return;
+                    await sendFriendRequest(
+                      {
+                        uid: authUser.uid,
+                        name: profileRef.current.name,
+                        avatar: profileRef.current.av,
+                      },
+                      {
+                        uid: toUser.uid,
+                        name: toUser.displayName,
+                        avatar: toUser.avatar,
+                      },
+                    );
+                  }}
+                  onRespondFriendRequest={async (requestId, status) => {
+                    await respondFriendRequest(requestId, status);
+                  }}
+                  onRemoveFriend={async (requestId) => {
+                    await removeFriendRequest(requestId);
+                  }}
+                  onPlayMiniGame={() => handleNavigate('games')}
+                  onOpenAuth={() => setShowAuthModal(true)}
+                  onToast={showToast}
+                />
+              )}
 
               {tab === 'profile' && !levelsCtx && (
                 <ProfileView
@@ -613,7 +657,6 @@ export default function App() {
                   activeSection={profileSection}
                   onChangeSection={setProfileSection}
                   onUpdateProfile={handleUpdateProfile}
-                  onImportBackup={handleImportBackup}
                   onResetAll={handleResetAll}
                   onCreateProject={async (input) => {
                     if (!authUser) return;
@@ -658,11 +701,11 @@ export default function App() {
             } else if (ret === 'profile') {
               setTab('profile');
               setLevelsCtx(null);
-            } else if (ret === 'learn') {
-              setTab('learn');
+            } else if (ret === 'quran') {
+              setTab('quran');
               setLevelsCtx(null);
             } else {
-              setTab('learn');
+              setTab('quran');
             }
             window.scrollTo(0, 0);
           }}

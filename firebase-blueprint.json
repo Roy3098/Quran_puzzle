@@ -61,6 +61,10 @@
           "type": "number",
           "description": "Count of pages completed without mistakes."
         },
+        "miniGameScore": {
+          "type": "number",
+          "description": "Cumulative mini game score earned by the user."
+        },
         "badges": {
           "type": "array",
           "description": "List of unlocked achievement badge names (max 10)."
@@ -72,15 +76,15 @@
         "browseMode": {
           "type": "string",
           "enum": ["juz", "surah", "page"],
-          "description": "Last active Belajar browse tab."
+          "description": "Last active My Quran browse tab."
         },
         "learnRead": {
           "type": "boolean",
-          "description": "Whether Belajar opens pages in Baca dan dengar mode."
+          "description": "Whether My Quran opens pages in Baca dan dengar mode."
         },
         "isPublic": {
           "type": "boolean",
-          "description": "Whether the user opts into appearing on the simple user directory."
+          "description": "Whether the user opts into appearing on the user directory and leaderboard."
         },
         "createdAt": {
           "type": "string",
@@ -133,30 +137,12 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "description": "Local calendar date YYYY-MM-DD."
         },
-        "w": {
-          "type": "number",
-          "description": "Correct words answered on this date."
-        },
-        "c": {
-          "type": "number",
-          "description": "Correct attempts count."
-        },
-        "x": {
-          "type": "number",
-          "description": "Incorrect attempts count."
-        },
-        "s": {
-          "type": "number",
-          "description": "Stars earned on this date."
-        },
-        "p": {
-          "type": "number",
-          "description": "Pages completed on this date."
-        },
-        "t": {
-          "type": "number",
-          "description": "Study seconds recorded on this date."
-        },
+        "w": { "type": "number", "description": "Correct words answered on this date." },
+        "c": { "type": "number", "description": "Correct attempts count." },
+        "x": { "type": "number", "description": "Incorrect attempts count." },
+        "s": { "type": "number", "description": "Stars earned on this date." },
+        "p": { "type": "number", "description": "Pages completed on this date." },
+        "t": { "type": "number", "description": "Study seconds recorded on this date." },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -183,14 +169,8 @@
           "maxLength": 80,
           "description": "Project title, e.g. Hafalan Juz Amma."
         },
-        "startPage": {
-          "type": "number",
-          "description": "Starting mushaf page (1-604)."
-        },
-        "endPage": {
-          "type": "number",
-          "description": "Ending mushaf page (1-604)."
-        },
+        "startPage": { "type": "number", "description": "Starting mushaf page (1-604)." },
+        "endPage": { "type": "number", "description": "Ending mushaf page (1-604)." },
         "notes": {
           "type": "string",
           "maxLength": 300,
@@ -225,7 +205,7 @@
     },
     "PublicUserProfile": {
       "title": "PublicUserProfile",
-      "description": "Non-PII public summary card for the simple user directory.",
+      "description": "Non-PII public summary card for the user directory and leaderboard.",
       "type": "object",
       "properties": {
         "uid": {
@@ -246,26 +226,12 @@
           "enum": ["crescent", "star8", "mosque", "book", "sprout", "flame", "trophy", "target"],
           "description": "Avatar icon identifier."
         },
-        "level": {
-          "type": "number",
-          "description": "Current level."
-        },
-        "pagesDone": {
-          "type": "number",
-          "description": "Total completed pages."
-        },
-        "totalStars": {
-          "type": "number",
-          "description": "Total stars earned."
-        },
-        "target": {
-          "type": "number",
-          "description": "Daily word goal."
-        },
-        "isPublic": {
-          "type": "boolean",
-          "description": "Controls directory visibility."
-        },
+        "level": { "type": "number", "description": "Current level." },
+        "pagesDone": { "type": "number", "description": "Total completed pages." },
+        "totalStars": { "type": "number", "description": "Total stars earned." },
+        "miniGameScore": { "type": "number", "description": "Cumulative mini-game score." },
+        "target": { "type": "number", "description": "Daily word goal." },
+        "isPublic": { "type": "boolean", "description": "Controls directory visibility." },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -281,6 +247,75 @@
         "totalStars",
         "target",
         "isPublic",
+        "updatedAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend invitation and accepted friendship link between two users.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sender Firebase UID."
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Sender display name."
+        },
+        "fromAvatar": {
+          "type": "string",
+          "enum": ["crescent", "star8", "mosque", "book", "sprout", "flame", "trophy", "target"],
+          "description": "Sender avatar."
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Recipient Firebase UID."
+        },
+        "toName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Recipient display name."
+        },
+        "toAvatar": {
+          "type": "string",
+          "enum": ["crescent", "star8", "mosque", "book", "sprout", "flame", "trophy", "target"],
+          "description": "Recipient avatar."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"],
+          "description": "Current friendship status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of request creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "fromUid",
+        "fromName",
+        "fromAvatar",
+        "toUid",
+        "toName",
+        "toAvatar",
+        "status",
+        "createdAt",
         "updatedAt"
       ]
     }
@@ -300,7 +335,11 @@
     },
     "/publicProfiles/{userId}": {
       "schema": { "$ref": "#/entities/PublicUserProfile" },
-      "description": "Publicly readable non-PII user summaries for the simple user directory."
+      "description": "Publicly readable non-PII user summaries for directory and competition leaderboards."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend invitations and accepted friendships between two users."
     }
   }
 }

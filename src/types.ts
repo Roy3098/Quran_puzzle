@@ -1,4 +1,4 @@
-export type NavTab = 'home' | 'learn' | 'stats' | 'awards' | 'profile';
+export type NavTab = 'home' | 'quran' | 'games' | 'compete' | 'profile';
 
 export type BrowseMode = 'juz' | 'surah' | 'page';
 
@@ -17,6 +17,7 @@ export type AvatarId =
 export type IconName =
   | AvatarId
   | 'home'
+  | 'quran'
   | 'book'
   | 'chart'
   | 'award'
@@ -26,6 +27,7 @@ export type IconName =
   | 'check'
   | 'checkc'
   | 'back'
+  | 'chevronright'
   | 'refresh'
   | 'heart'
   | 'heartoff'
@@ -47,7 +49,9 @@ export type IconName =
   | 'trash'
   | 'logout'
   | 'mail'
-  | 'key';
+  | 'key'
+  | 'gamepad'
+  | 'userplus';
 
 export interface Profile {
   name: string;
@@ -58,6 +62,7 @@ export interface Profile {
   fs: number;
   last: number;
   perfect: number;
+  miniGameScore: number;
   badges: string[];
   rq: string;
   isPublic: boolean;
@@ -82,8 +87,22 @@ export interface PublicUserProfile {
   level: number;
   pagesDone: number;
   totalStars: number;
+  miniGameScore: number;
   target: number;
   isPublic: boolean;
+}
+
+export type FriendRequestStatus = 'pending' | 'accepted' | 'declined';
+
+export interface FriendRequest {
+  id: string;
+  fromUid: string;
+  fromName: string;
+  fromAvatar: AvatarId;
+  toUid: string;
+  toName: string;
+  toAvatar: AvatarId;
+  status: FriendRequestStatus;
 }
 
 export interface DailyEntry {

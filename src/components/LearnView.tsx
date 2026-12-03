@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import type { BrowseMode, LevelsContext, ProgressStore } from '../types';
-import { AR, JP, PSU, Q, SP, juzOf, juzSur, rng, sName } from '../utils/quran';
+import { AR, JP, PSU, Q, SP, juzSur, rng, sName } from '../utils/quran';
 import { doneCount } from '../utils/storage';
 import { Icon } from './Icons';
 
@@ -15,7 +15,7 @@ interface LearnViewProps {
   onChangeFilterJuz: (j: number) => void;
   onChangeFilterSurah: (s: number) => void;
   onOpenLevels: (ctx: LevelsContext) => void;
-  onPlayPage: (page: number, read: boolean, origin: 'learn' | 'levels') => void;
+  onPlayPage: (page: number, read: boolean, origin: 'quran' | 'levels') => void;
   onToast: (msg: string) => void;
 }
 
@@ -38,30 +38,30 @@ export function LearnView({
   const handleJump = () => {
     const p = Math.floor(Number(jumpValue));
     if (p >= 1 && p <= 604) {
-      onPlayPage(p, learnRead, 'learn');
+      onPlayPage(p, learnRead, 'quran');
     } else {
       onToast('Isi nomor halaman 1–604');
     }
   };
 
-  const surahOptions = filterJuz ? juzSur(filterJuz) : rng(1, 114);
-  const filteredPages =
-    mode === 'page'
-      ? rng(1, 604).filter(
-          (p) => (!filterJuz || juzOf(p) === filterJuz) && (!filterSurah || PSU[p].includes(filterSurah)),
-        )
-      : [];
+  const surahOptions = filterJuz
+    ? juzSur(filterJuz)
+    : Array.from({ length: 114 }, (_, i) => i + 1);
+
+  const visibleJuz = filterJuz
+    ? [filterJuz]
+    : Array.from({ length: 30 }, (_, i) => i + 1);
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[1.5rem] font-extrabold">Belajar</h2>
+        <h2 className="text-[1.5rem] font-extrabold">My Quran</h2>
         <p className="text-[0.88rem] text-[var(--mut)] mt-0.5">
-          Pilih lewat juz, surat, atau halaman. Permainan selalu per halaman mushaf.
+          Pilih lewat daftar juz, surat, atau langsung halaman mushaf.
         </p>
       </div>
 
-      {/* Mode pilihan hanya di halaman depan Belajar */}
+      {/* Pilihan mode hanya di halaman depan My Quran */}
       <div className="q-tabs" role="tablist" aria-label="Mode belajar">
         <button
           type="button"
@@ -103,11 +103,12 @@ export function LearnView({
           aria-label="Nomor halaman mushaf 1 sampai 604"
         />
         <button type="submit" className="q-btn shrink-0">
-          <Icon name={learnRead ? 'book' : 'play'} />
+          <Icon name={learnRead ? 'quran' : 'play'} />
           {learnRead ? 'Baca' : 'Main'}
         </button>
       </form>
 
+      {/* Tiga tab: Juz, Surat, Halaman */}
       <div className="q-tabs" role="tablist" aria-label="Tampilan daftar Al-Qur’an">
         <button
           type="button"
@@ -141,47 +142,7 @@ export function LearnView({
         </button>
       </div>
 
-      {mode === 'page' && (
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="flex flex-col gap-1 text-[0.8rem] font-bold text-[var(--mut)]">
-            Juz
-            <select
-              className="q-input"
-              value={filterJuz}
-              onChange={(e) => {
-                const nextJ = Number(e.target.value);
-                onChangeFilterJuz(nextJ);
-                if (nextJ && filterSurah && !juzSur(nextJ).includes(filterSurah)) {
-                  onChangeFilterSurah(0);
-                }
-              }}
-            >
-              <option value={0}>Semua juz</option>
-              {JP.map((_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  Juz {i + 1}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[0.8rem] font-bold text-[var(--mut)]">
-            Surat
-            <select
-              className="q-input"
-              value={filterSurah}
-              onChange={(e) => onChangeFilterSurah(Number(e.target.value))}
-            >
-              <option value={0}>Semua surat</option>
-              {surahOptions.map((s) => (
-                <option key={s} value={s}>
-                  {s}. {sName(s)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-
+      {/* Tab Juz -> pilih Juz -> pilih Surat -> langsung masuk mushaf */}
       {mode === 'juz' && (
         <div className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(255px,1fr))]">
           {JP.map((ps, i) => {
@@ -196,7 +157,7 @@ export function LearnView({
                 onClick={() =>
                   onOpenLevels({
                     title: `Juz ${j}`,
-                    sub: `Halaman ${ps[0]}–${ps[ps.length - 1]}`,
+                    sub: `Pilih surat untuk langsung membuka mushaf`,
                     juz: j,
                     pages: ps,
                   })
@@ -232,9 +193,10 @@ export function LearnView({
         </div>
       )}
 
+      {/* Tab Surat -> pilih Surat -> langsung masuk ke mushaf tanpa pilih halaman */}
       {mode === 'surah' && (
         <div className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(255px,1fr))]">
-          {Q.map((_, i) => {
+          {Q.map(([, ayahs], i) => {
             const s = i + 1;
             const [a, b] = SP[s];
             const pages = rng(a, b);
@@ -243,14 +205,7 @@ export function LearnView({
               <button
                 key={s}
                 type="button"
-                onClick={() =>
-                  onOpenLevels({
-                    title: sName(s),
-                    sub: `Halaman ${a}${b > a ? `–${b}` : ''}`,
-                    surah: s,
-                    pages,
-                  })
-                }
+                onClick={() => onPlayPage(a, learnRead, 'quran')}
                 className={`flex items-center gap-3 text-left w-full border rounded-2xl px-3.5 py-3 min-h-[60px] transition-colors ${
                   isOk
                     ? 'is-ok border-[var(--p)] bg-[var(--soft)]'
@@ -262,13 +217,12 @@ export function LearnView({
                 </span>
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <b className="text-[0.95rem]">{sName(s)}</b>
-                  <small className="text-[var(--mut)] text-[0.76rem] truncate">
-                    Halaman {a}
-                    {b > a ? `–${b}` : ''}
+                  <small className="text-[var(--mut)] text-[0.76rem] truncate tabular">
+                    {ayahs.length} ayat • Mulai hal. {a}
                   </small>
                 </span>
                 <span
-                  className="text-[1.4rem] leading-[1.2]"
+                  className="text-[1.45rem] leading-[1.3] font-normal"
                   style={{ fontFamily: 'var(--ar)', direction: 'rtl' }}
                 >
                   {AR[i]}
@@ -279,56 +233,94 @@ export function LearnView({
         </div>
       )}
 
+      {/* Tab Halaman -> dua dropdown (Juz & Surat) + grid halaman dikelompokkan per juz */}
       {mode === 'page' && (
-        <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(86px,1fr))]">
-          {filteredPages.length === 0 ? (
-            <div className="col-span-full text-center text-[var(--mut)] py-6">
-              Tidak ada halaman untuk pilihan ini.
-            </div>
-          ) : (
-            (() => {
-              let lastJ = 0;
-              return filteredPages.map((p) => {
-                const j = juzOf(p);
-                const showHeader = j !== lastJ;
-                lastJ = j;
-                const ss = PSU[p];
-                const isDone = Boolean(st[p]);
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select
+              aria-label="Saring berdasarkan Juz"
+              value={filterJuz}
+              onChange={(e) => {
+                const nextJuz = Number(e.target.value);
+                onChangeFilterJuz(nextJuz);
+                if (nextJuz && filterSurah && !juzSur(nextJuz).includes(filterSurah)) {
+                  onChangeFilterSurah(0);
+                }
+              }}
+              className="q-input font-bold"
+            >
+              <option value={0}>Semua Juz (1–30)</option>
+              {JP.map((ps, i) => {
+                const j = i + 1;
                 return (
-                  <Fragment key={p}>
-                    {showHeader && (
-                      <div className="col-span-full flex gap-2.5 items-baseline font-[var(--hd)] font-extrabold mt-2.5 first:mt-0">
-                        <span className="shrink-0">Juz {j}</span>
-                        <small className="flex-1 min-w-0 font-normal text-[0.78rem] text-[var(--mut)] truncate font-sans">
-                          {juzSur(j).map(sName).join(', ')}
-                        </small>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onPlayPage(p, learnRead, 'learn')}
-                      className={`relative border rounded-[14px] py-2.5 px-1 text-center min-h-[56px] transition-colors ${
-                        isDone
-                          ? 'bg-[var(--soft)] border-[var(--p)]'
-                          : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--p)]'
-                      }`}
-                    >
-                      <b className="block font-[var(--hd)] text-[1.1rem] tabular">{p}</b>
-                      <small className="block text-[0.66rem] text-[var(--mut)] truncate">
-                        {sName(ss[0])}
-                        {ss.length > 1 ? ` +${ss.length - 1}` : ''}
-                      </small>
-                      {isDone && (
-                        <span className="absolute top-1 right-1 grid place-items-center w-4 h-4 rounded-full bg-[var(--p)] text-white text-[0.65rem]">
-                          <Icon name="check" className="[stroke-width:3]" />
-                        </span>
-                      )}
-                    </button>
-                  </Fragment>
+                  <option key={j} value={j}>
+                    Juz {j} (Hal. {ps[0]}–{ps[ps.length - 1]})
+                  </option>
                 );
-              });
-            })()
-          )}
+              })}
+            </select>
+
+            <select
+              aria-label="Saring berdasarkan Surat"
+              value={filterSurah}
+              onChange={(e) => onChangeFilterSurah(Number(e.target.value))}
+              className="q-input font-bold"
+            >
+              <option value={0}>
+                {filterJuz ? `Semua Surat di Juz ${filterJuz}` : 'Semua Surat (1–114)'}
+              </option>
+              {surahOptions.map((s) => (
+                <option key={s} value={s}>
+                  {s}. {sName(s)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {visibleJuz.map((j) => {
+            const ps = JP[j - 1].filter((p) => !filterSurah || PSU[p].includes(filterSurah));
+            if (ps.length === 0) return null;
+            const d = doneCount(st, ps);
+            return (
+              <section key={j} className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[1.02rem] font-extrabold">Juz {j}</h3>
+                  <span className="text-[0.8rem] font-bold text-[var(--mut)] tabular">
+                    {d}/{ps.length} halaman
+                  </span>
+                </div>
+                <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(86px,1fr))]">
+                  {ps.map((p) => {
+                    const ss = PSU[p];
+                    const isDone = Boolean(st[p]);
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => onPlayPage(p, learnRead, 'quran')}
+                        className={`relative border rounded-[14px] py-2.5 px-1.5 text-center min-h-[58px] transition-colors ${
+                          isDone
+                            ? 'bg-[var(--soft)] border-[var(--p)]'
+                            : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--p)]'
+                        }`}
+                      >
+                        <b className="block font-[var(--hd)] text-[1.1rem] tabular">{p}</b>
+                        <small className="block text-[0.66rem] text-[var(--mut)] truncate">
+                          {sName(ss[0])}
+                          {ss.length > 1 ? ` +${ss.length - 1}` : ''}
+                        </small>
+                        {isDone && (
+                          <span className="absolute top-1 right-1 grid place-items-center w-4 h-4 rounded-full bg-[var(--p)] text-white text-[0.65rem]">
+                            <Icon name="check" className="[stroke-width:3]" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 
