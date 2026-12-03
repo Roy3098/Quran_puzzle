@@ -16,6 +16,7 @@ interface LearnViewProps {
   onChangeFilterSurah: (s: number) => void;
   onOpenLevels: (ctx: LevelsContext) => void;
   onPlayPage: (page: number, read: boolean, origin: 'quran' | 'levels') => void;
+  onOpenTikrar: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -31,6 +32,7 @@ export function LearnView({
   onChangeFilterSurah,
   onOpenLevels,
   onPlayPage,
+  onOpenTikrar,
   onToast,
 }: LearnViewProps) {
   const [jumpValue, setJumpValue] = useState('');
@@ -107,6 +109,27 @@ export function LearnView({
           {learnRead ? 'Baca' : 'Main'}
         </button>
       </form>
+
+      {/* Fitur Hafalan Audio Berulang (Tikrar) per Rentang Ayat */}
+      <button
+        type="button"
+        onClick={onOpenTikrar}
+        className="q-card w-full text-left flex items-center gap-3.5 py-3 px-4 hover:border-[var(--p)] transition-colors"
+        style={{ background: 'linear-gradient(155deg, var(--soft), var(--card) 75%)' }}
+      >
+        <span className="grid place-items-center w-11 h-11 rounded-2xl bg-[var(--deep)] text-[var(--acc)] text-[1.3rem] shrink-0">
+          <Icon name="refresh" />
+        </span>
+        <span className="flex-1 min-w-0">
+          <b className="block text-[0.98rem] font-extrabold">Hafal Audio Berulang (Tikrar)</b>
+          <span className="block text-[0.8rem] text-[var(--mut)] mt-0.5">
+            Pilih surat & rentang ayat untuk diputar berulang kali saat menghafal.
+          </span>
+        </span>
+        <span className="text-[var(--p2)] shrink-0">
+          <Icon name="chevronright" />
+        </span>
+      </button>
 
       {/* Tiga tab: Juz, Surat, Halaman */}
       <div className="q-tabs" role="tablist" aria-label="Tampilan daftar Al-Qur’an">

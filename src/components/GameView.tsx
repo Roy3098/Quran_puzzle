@@ -148,10 +148,29 @@ export function GameView({
   const [aPl, setAPl] = useState(false);
   const [audioErr, setAudioErr] = useState(false);
 
+  // Tikrar / Loop Range state (for Read & Listen mode)
+  const [loopOpen, setLoopOpen] = useState(false);
+  const [loopEnabled, setLoopEnabled] = useState(false);
+  const [loopFrom, setLoopFrom] = useState(0);
+  const [loopTo, setLoopTo] = useState(0);
+  const [loopPerAyah, setLoopPerAyah] = useState<1 | 2 | 3 | 5>(2);
+  const [loopTotal, setLoopTotal] = useState<0 | 3 | 5>(0);
+  const [curAyahRep, setCurAyahRep] = useState(1);
+  const [curRangeRep, setCurRangeRep] = useState(1);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const aChRef = useRef(false);
   const ayahsRef = useRef<{ s: number; a: number }[]>([]);
   const aStateRef = useRef({ s: 0, a: 0, pl: false });
+  const loopRef = useRef({
+    enabled: false,
+    from: 0,
+    to: 0,
+    perAyah: 2 as 1 | 2 | 3 | 5,
+    total: 0 as 0 | 3 | 5,
+    curAyahRep: 1,
+    curRangeRep: 1,
+  });
   const qariRef = useRef(qari);
   const lastTapRef = useRef(0);
   const armTimerRef = useRef<number | null>(null);
@@ -161,6 +180,15 @@ export function GameView({
 
   qariRef.current = qari;
   aStateRef.current = { s: aS, a: aA, pl: aPl };
+  loopRef.current = {
+    enabled: loopEnabled,
+    from: loopFrom,
+    to: loopTo,
+    perAyah: loopPerAyah,
+    total: loopTotal,
+    curAyahRep,
+    curRangeRep,
+  };
 
   const juz = juzOf(pg);
   const pageData = useMemo(() => buildMushafPage(pg), [pg]);
@@ -214,6 +242,38 @@ export function GameView({
       const list = ayahsRef.current;
       const { s, a } = aStateRef.current;
       const curIdx = list.findIndex((item) => item.s === s && item.a === a);
+      const lp = loopRef.current;
+
+      if (aChRef.current && lp.enabled && list.length > 0) {
+        const start = Math.max(0, Math.min(lp.from, lp.to));
+        const end = Math.min(list.length - 1, Math.max(lp.from, lp.to));
+        if (curIdx >= start && curIdx <= end) {
+          if (lp.curAyahRep < lp.perAyah) {
+            setCurAyahRep(lp.curAyahRep + 1);
+            playAt(list[curIdx].s, list[curIdx].a, true);
+            return;
+          }
+          if (curIdx < end) {
+            setCurAyahRep(1);
+            playAt(list[curIdx + 1].s, list[curIdx + 1].a, true);
+            return;
+          }
+          if (lp.total === 0 || lp.curRangeRep < lp.total) {
+            setCurAyahRep(1);
+            setCurRangeRep(lp.curRangeRep + 1);
+            playAt(list[start].s, list[start].a, true);
+            return;
+          }
+          setAPl(false);
+          setAS(0);
+          setAA(0);
+          setCurAyahRep(1);
+          setCurRangeRep(1);
+          onToast(`Selesai ${lp.total} putaran rentang ayat.`);
+          return;
+        }
+      }
+
       if (aChRef.current && curIdx >= 0 && curIdx < list.length - 1) {
         const next = list[curIdx + 1];
         playAt(next.s, next.a, true);
@@ -235,7 +295,7 @@ export function GameView({
     };
   }, [onToast, playAt]);
 
-  // Reset game state when page or runNonce changes
+  // Reset game & loop bounds when page or runNonce changes
   useEffect(() => {
     onSaveLastPage(pg);
     setIdx(0);
@@ -250,7 +310,11 @@ export function GameView({
     setOverlay(null);
     lastTapRef.current = 0;
     setOptions(generateOptions(words, 0, juz));
-  }, [pg, runNonce, words, juz, onSaveLastPage]);
+    setLoopFrom(0);
+    setLoopTo(Math.max(0, ayahs.length - 1));
+    setCurAyahRep(1);
+    setCurRangeRep(1);
+  }, [pg, runNonce, words, ayahs.length, juz, onSaveLastPage]);
 
   // Fit lines to container width
   const fitLines = useCallback(() => {
@@ -433,7 +497,10 @@ export function GameView({
   const toggleMainAudio = () => {
     if (!aS) {
       if (ayahs.length > 0) {
-        playAt(ayahs[0].s, ayahs[0].a, true);
+        const startIdx = loopEnabled ? Math.max(0, Math.min(loopFrom, loopTo, ayahs.length - 1)) : 0;
+        setCurAyahRep(1);
+        setCurRangeRep(1);
+        playAt(ayahs[startIdx].s, ayahs[startIdx].a, true);
       }
       return;
     }
@@ -453,6 +520,7 @@ export function GameView({
     const cur = ayahs.findIndex((item) => item.s === aS && item.a === aA);
     const nextIdx = cur < 0 ? 0 : Math.min(ayahs.length - 1, Math.max(0, cur + delta));
     const target = ayahs[nextIdx];
+    setCurAyahRep(1);
     playAt(target.s, target.a, true);
   };
 
@@ -597,7 +665,14 @@ export function GameView({
                           key={`m-${tok.w}-${tIdx}`}
                           data-s={wordInfo.s}
                           data-a={wordInfo.a}
-                          onClick={readMode ? () => playAt(wordInfo.s, wordInfo.a, true) : undefined}
+                          onClick={
+                            readMode
+                              ? () => {
+                                  setCurAyahRep(1);
+                                  playAt(wordInfo.s, wordInfo.a, true);
+                                }
+                              : undefined
+                          }
                           className={`n ${isHighlighted ? 'hl' : ''} ${
                             readMode ? 'cursor-pointer' : ''
                           }`}
@@ -617,7 +692,14 @@ export function GameView({
                         key={`w-${tok.w}`}
                         data-s={wordInfo.s}
                         data-a={wordInfo.a}
-                        onClick={readMode ? () => playAt(wordInfo.s, wordInfo.a, true) : undefined}
+                        onClick={
+                          readMode
+                            ? () => {
+                                setCurAyahRep(1);
+                                playAt(wordInfo.s, wordInfo.a, true);
+                              }
+                            : undefined
+                        }
                         className={`w ${
                           visible
                             ? justSolved
@@ -718,18 +800,144 @@ export function GameView({
         ) : (
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-3 shadow-[var(--sh)]">
             <div className="flex justify-between items-center gap-2 font-bold text-[0.85rem] mb-2">
-              <span className="truncate">
-                {aS ? `Ayat ${aA}, ${sName(aS)}` : 'Ketuk kata untuk mulai dari ayat itu'}
+              <span className="truncate tabular">
+                {aS
+                  ? `Ayat ${aA}, ${sName(aS)}${
+                      loopEnabled
+                        ? ` • Ulang ${curAyahRep}/${loopPerAyah} (${curRangeRep}/${
+                            loopTotal === 0 ? '∞' : loopTotal
+                          })`
+                        : ''
+                    }`
+                  : 'Ketuk kata untuk mulai dari ayat itu'}
               </span>
-              <a
-                href={`https://quran.com/${words[0]?.s || 1}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[0.82rem] font-bold text-[var(--p2)] underline shrink-0"
-              >
-                Quran.com
-              </a>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLoopOpen((o) => !o)}
+                  className={`tool-btn min-h-[30px] px-2.5 py-0.5 text-[0.76rem] ${
+                    loopEnabled ? 'bg-[var(--soft)] border-[var(--p)]' : ''
+                  }`}
+                >
+                  <Icon name="refresh" className="text-[var(--p2)]" />
+                  {loopEnabled ? 'Tikrar Aktif' : 'Ulang Rentang'}
+                </button>
+                <a
+                  href={`https://quran.com/${words[0]?.s || 1}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[0.82rem] font-bold text-[var(--p2)] underline shrink-0"
+                >
+                  Quran.com
+                </a>
+              </div>
             </div>
+
+            {loopOpen && ayahs.length > 0 && (
+              <div className="mb-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-[0.8rem] font-extrabold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={loopEnabled}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setLoopEnabled(on);
+                        setCurAyahRep(1);
+                        setCurRangeRep(1);
+                        if (on && !aPl && ayahs.length > 0) {
+                          const startIdx = Math.max(0, Math.min(loopFrom, loopTo, ayahs.length - 1));
+                          playAt(ayahs[startIdx].s, ayahs[startIdx].a, true);
+                        }
+                      }}
+                      className="w-4 h-4 accent-[var(--p)]"
+                    />
+                    Aktifkan Ulang Rentang (Tikrar)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setLoopOpen(false)}
+                    className="text-[0.76rem] font-bold text-[var(--mut)] hover:underline"
+                  >
+                    Tutup
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="Dari ayat halaman ini"
+                    value={loopFrom}
+                    onChange={(e) => {
+                      const nextFrom = Number(e.target.value);
+                      setLoopFrom(nextFrom);
+                      if (loopTo < nextFrom) setLoopTo(nextFrom);
+                      setCurAyahRep(1);
+                      setCurRangeRep(1);
+                    }}
+                    className="q-input min-h-[36px] py-1 px-2 text-[0.78rem] font-bold"
+                  >
+                    {ayahs.map((item, idxItem) => (
+                      <option key={`f-${idxItem}`} value={idxItem}>
+                        Dari: {sName(item.s)}:{item.a}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Sampai ayat halaman ini"
+                    value={loopTo}
+                    onChange={(e) => {
+                      const nextTo = Number(e.target.value);
+                      setLoopTo(nextTo);
+                      if (loopFrom > nextTo) setLoopFrom(nextTo);
+                      setCurAyahRep(1);
+                      setCurRangeRep(1);
+                    }}
+                    className="q-input min-h-[36px] py-1 px-2 text-[0.78rem] font-bold"
+                  >
+                    {ayahs.map((item, idxItem) =>
+                      idxItem >= loopFrom ? (
+                        <option key={`t-${idxItem}`} value={idxItem}>
+                          Sampai: {sName(item.s)}:{item.a}
+                        </option>
+                      ) : null,
+                    )}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[0.74rem]">
+                  <div className="flex items-center gap-1">
+                    <span className="font-bold text-[var(--mut)]">Ayat:</span>
+                    {([1, 2, 3, 5] as const).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setLoopPerAyah(n)}
+                        className={`q-chip min-h-[28px] px-2 py-0 text-[0.74rem] tabular ${
+                          loopPerAyah === n ? 'on' : ''
+                        }`}
+                      >
+                        {n}x
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="font-bold text-[var(--mut)]">Rentang:</span>
+                    {([0, 3, 5] as const).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setLoopTotal(n)}
+                        className={`q-chip min-h-[28px] px-2 py-0 text-[0.74rem] tabular ${
+                          loopTotal === n ? 'on' : ''
+                        }`}
+                      >
+                        {n === 0 ? '∞' : `${n}x`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-2.5">
               <button

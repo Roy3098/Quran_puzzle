@@ -9,6 +9,7 @@ import { LearnView } from './components/LearnView';
 import { LevelsView } from './components/LevelsView';
 import { MiniGamesView } from './components/MiniGamesView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
+import { TikrarView } from './components/TikrarView';
 import { auth } from './firebase';
 import {
   createMemorizationProject,
@@ -40,7 +41,7 @@ import type {
   ProgressStore,
   PublicUserProfile,
 } from './types';
-import { QARI } from './utils/quran';
+import { PSU, QARI } from './utils/quran';
 import {
   AVS,
   BADGES,
@@ -92,6 +93,7 @@ export default function App() {
   const [levelsCtx, setLevelsCtx] = useState<LevelsContext | null>(null);
   const [filterJuz, setFilterJuz] = useState(0);
   const [filterSurah, setFilterSurah] = useState(0);
+  const [showTikrar, setShowTikrar] = useState(false);
   const [activeGame, setActiveGame] = useState<{
     page: number;
     readMode: boolean;
@@ -450,7 +452,19 @@ export default function App() {
 
   return (
     <>
-      {!activeGame ? (
+      {showTikrar ? (
+        <TikrarView
+          initialSurah={profile.last >= 1 && profile.last <= 604 ? PSU[profile.last][0] : 1}
+          qari={profile.rq}
+          fontScale={profile.fs}
+          onChangeQari={(rq) => handleUpdateProfile({ rq })}
+          onToast={showToast}
+          onExit={() => {
+            setShowTikrar(false);
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : !activeGame ? (
         <div className="app-shell">
           <aside className="app-nav" aria-label="Navigasi utama">
             <div className="brand-lockup sidebar-brand">
@@ -572,6 +586,7 @@ export default function App() {
                     window.scrollTo(0, 0);
                   }}
                   onPlayPage={handlePlayPage}
+                  onOpenTikrar={() => setShowTikrar(true)}
                   onToast={showToast}
                 />
               )}
