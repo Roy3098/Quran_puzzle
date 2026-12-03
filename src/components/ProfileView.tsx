@@ -16,7 +16,12 @@ import { AwardsView } from './AwardsView';
 import { Avatar, Icon } from './Icons';
 import { PWAInstallButton } from './PWAInstallButton';
 import { StatsView } from './StatsView';
-import { DEF_TAFSIR_SETTINGS, type TafsirFontSize, useTafsirSettings } from '../utils/tafsirPrefs';
+import {
+  DEF_TAFSIR_SETTINGS,
+  TAFSIR_SOURCES,
+  type TafsirFontSize,
+  useTafsirSettings,
+} from '../utils/tafsirPrefs';
 
 export type ProfileSection =
   | 'menu'
@@ -437,7 +442,7 @@ export function ProfileView({
                 <div>
                   <h3 className="text-[1.02rem] font-extrabold">Tafsir &amp; Terjemahan</h3>
                   <p className="text-[0.8rem] text-[var(--mut)]">
-                    Atur perilaku mode Terjemah dan panel Tafsir Kemenag RI.
+                    Pilih kitab tafsir (default Tafsir Ibnu Katsir Indonesia) dan atur mode Terjemah.
                   </p>
                 </div>
                 <button
@@ -453,6 +458,56 @@ export function ProfileView({
                 </button>
               </div>
 
+              <div className="flex flex-col gap-2">
+                <span className="font-extrabold text-[0.88rem]">Pilih kitab tafsir</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {TAFSIR_SOURCES.map((src) => {
+                    const selected = tafsirSettings.source === src.id;
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() => updateTafsirSettings({ source: src.id, enabled: true })}
+                        className={`flex items-start justify-between gap-2 rounded-2xl border px-3 py-2.5 text-left min-h-[48px] transition-colors ${
+                          selected
+                            ? 'border-[#528807] bg-[var(--soft)] shadow-xs'
+                            : 'border-[var(--line)] bg-[var(--bg)] hover:border-[#7cb518]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <b className="text-[0.85rem] font-extrabold text-[var(--ink)]">
+                              {src.name}
+                            </b>
+                            {src.id === 'ibn_katsir' && (
+                              <span className="rounded-lg bg-[#528807] px-1.5 py-0.5 text-[0.65rem] font-extrabold text-white">
+                                Default
+                              </span>
+                            )}
+                            <span className="rounded-lg border border-[var(--line)] bg-[var(--card)] px-1.5 py-0.5 text-[0.65rem] font-bold text-[var(--mut)]">
+                              {src.langLabel}
+                            </span>
+                          </div>
+                          <span className="block text-[0.73rem] text-[var(--mut)] mt-0.5 leading-snug">
+                            {src.author}
+                          </span>
+                        </div>
+                        <span
+                          className={`mt-0.5 grid place-items-center w-5 h-5 rounded-full border shrink-0 ${
+                            selected
+                              ? 'bg-[#528807] border-[#3c6704] text-white'
+                              : 'border-[var(--line)] bg-[var(--card)] text-transparent'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <Icon name="check" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-1">
                 {(
                   [
@@ -464,7 +519,7 @@ export function ProfileView({
                     [
                       'enabled',
                       'Aktifkan Fitur Tafsir',
-                      'Tampilkan tombol Tafsir Kemenag pada kartu setiap ayat',
+                      'Tampilkan tombol Tafsir pada kartu setiap ayat',
                     ],
                     [
                       'autoExpand',
@@ -856,7 +911,9 @@ export function ProfileView({
                 </p>
                 <p className="text-[0.84rem] sm:text-[0.88rem] opacity-95 mt-1 mb-2 leading-relaxed">
                   Sahabat belajar dan muraja’ah Al-Qur’an interaktif untuk anak hingga dewasa,
-                  dilengkapi susun kata per halaman mushaf, audio murottal, dan Tafsir Kemenag RI.
+                  dilengkapi susun kata per halaman mushaf, audio murottal, dan pilihan Tafsir
+                  Al-Qur’an (Tafsir Ibnu Katsir Indonesia, As-Sa’di, Al-Mukhtasar, Al-Jalalayn,
+                  Quraish Shihab, Al-Muyassar, dan Al-Qurtubi).
                 </p>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/20 px-2.5 py-1 text-[0.75rem] font-extrabold text-white">
                   Versi 1.0.0 · Siap Offline (PWA)
@@ -957,9 +1014,17 @@ export function ProfileView({
                   <strong className="text-[var(--ink)]">KFGQPC Uthmanic Script HAFS Regular</strong>.
                 </li>
                 <li>
-                  Terjemah &amp; Tafsir Bahasa Indonesia:{' '}
-                  <strong className="text-[var(--ink)]">Kementerian Agama RI</strong> (via eQuran.id
-                  API).
+                  Terjemah &amp; Transliterasi Bahasa Indonesia:{' '}
+                  <strong className="text-[var(--ink)]">eQuran.id API</strong>.
+                </li>
+                <li>
+                  Kitab Tafsir Al-Qur’an:{' '}
+                  <strong className="text-[var(--ink)]">
+                    Tafsir Ibnu Katsir Indonesia (default), Tafsir As-Sa’di, Tafsir Al-Mukhtasar,
+                    Tafsir Al-Jalalayn, Tafsir Al-Mishbah (Quraish Shihab), Tafsir Al-Muyassar,
+                    &amp; Tafsir Al-Qurtubi
+                  </strong>
+                  .
                 </li>
                 <li>
                   Audio Murottal per Ayat: <strong className="text-[var(--ink)]">EveryAyah.com</strong>.

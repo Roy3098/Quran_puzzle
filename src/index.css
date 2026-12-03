@@ -100,6 +100,36 @@
     overflow-x: clip;
   }
 
+  body::before {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 36vh;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(64px 36px at 14% 22%, rgba(255, 255, 255, 0.58) 68%, transparent 70%),
+      radial-gradient(48px 28px at 18% 20%, rgba(255, 255, 255, 0.52) 68%, transparent 70%),
+      radial-gradient(72px 38px at 84% 16%, rgba(255, 255, 255, 0.52) 68%, transparent 70%),
+      radial-gradient(50px 30px at 89% 19%, rgba(255, 255, 255, 0.45) 68%, transparent 70%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) body::before {
+      background:
+        radial-gradient(64px 36px at 14% 22%, rgba(255, 255, 255, 0.06) 68%, transparent 70%),
+        radial-gradient(72px 38px at 84% 16%, rgba(255, 255, 255, 0.05) 68%, transparent 70%);
+    }
+  }
+
+  :root[data-theme="dark"] body::before {
+    background:
+      radial-gradient(64px 36px at 14% 22%, rgba(255, 255, 255, 0.06) 68%, transparent 70%),
+      radial-gradient(72px 38px at 84% 16%, rgba(255, 255, 255, 0.05) 68%, transparent 70%);
+  }
+
   body::after {
     content: "";
     position: fixed;
@@ -211,7 +241,7 @@
   .nav-btn {
     flex: 1;
     min-width: 0;
-    min-height: 52px;
+    min-height: 58px;
     border: 0;
     background: transparent;
     display: flex;
@@ -222,7 +252,7 @@
     padding: 4px 2px;
     color: var(--mut);
     font-family: var(--hd);
-    font-size: 0.72rem;
+    font-size: 0.76rem;
     font-weight: 700;
     white-space: nowrap;
     transition: color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
@@ -231,9 +261,9 @@
   .nav-btn-icon {
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 34px;
-    font-size: 1.24rem;
+    width: 56px;
+    height: 36px;
+    font-size: 1.34rem;
     border-radius: 99px;
     transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
       color 0.2s ease,
@@ -629,15 +659,15 @@
   }
 
   .q-chip {
-    min-height: 40px;
+    min-height: 44px;
     border: 2px solid var(--line);
     background: var(--card);
     color: var(--ink);
-    border-radius: 16px;
-    padding: 6px 14px;
+    border-radius: 18px;
+    padding: 8px 14px;
     font-family: var(--hd);
     font-size: 0.88rem;
-    font-weight: 700;
+    font-weight: 800;
     box-shadow: 0 3px 0 rgba(19, 42, 62, 0.06);
     transition: all 0.12s ease;
   }
@@ -873,15 +903,15 @@
   }
 
   .ac-sq {
-    width: 38px;
-    height: 38px;
-    border-radius: 14px;
+    width: 42px;
+    height: 42px;
+    border-radius: 15px;
     border: 0;
     background: var(--card);
     color: var(--ink);
     display: grid;
     place-items: center;
-    font-size: 1rem;
+    font-size: 1.08rem;
     font-weight: 800;
     box-shadow: 0 4px 0 rgba(19, 42, 62, 0.14);
     transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.15s ease;
@@ -890,10 +920,10 @@
 
   @media (min-width: 480px) {
     .ac-sq {
-      width: 42px;
-      height: 42px;
-      border-radius: 15px;
-      font-size: 1.08rem;
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
+      font-size: 1.14rem;
     }
   }
 
@@ -1192,15 +1222,15 @@
 
   .opt-btn {
     font-family: var(--ar);
-    font-size: clamp(1.38rem, 4.8vw, 1.82rem);
+    font-size: clamp(1.42rem, 5vw, 1.88rem);
     direction: rtl;
     line-height: 1.6;
-    min-height: 46px;
-    padding: 3px 15px;
+    min-height: 52px;
+    padding: 5px 18px;
     border: 0;
     background: #fbf3df;
     color: #3a3a2a;
-    border-radius: 18px;
+    border-radius: 20px;
     box-shadow: 0 5px 0 #e2d2a8;
     transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
   }
@@ -1268,15 +1298,16 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    min-height: 34px;
-    border: 1px solid var(--line);
+    gap: 6px;
+    min-height: 40px;
+    border: 2px solid var(--line);
     background: var(--soft);
     color: var(--ink);
     border-radius: 99px;
-    padding: 3px 10px;
-    font-size: 0.74rem;
+    padding: 5px 13px;
+    font-size: 0.82rem;
     font-weight: 800;
+    box-shadow: 0 3px 0 rgba(19, 42, 62, 0.08);
     transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
   }
 
@@ -1285,7 +1316,8 @@
   }
 
   .tool-btn:active:not(:disabled) {
-    transform: scale(0.96);
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(19, 42, 62, 0.08);
   }
 
   .tool-btn.on {

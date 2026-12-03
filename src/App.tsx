@@ -7,7 +7,7 @@ import { HomeView } from './components/HomeView';
 import { Avatar, Icon } from './components/Icons';
 import { LearnView } from './components/LearnView';
 import { LevelsView } from './components/LevelsView';
-import { MiniGamesView } from './components/MiniGamesView';
+import { MiniGamesView, type MiniGameType } from './components/MiniGamesView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
 import { auth } from './firebase';
@@ -67,6 +67,52 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: IconName }[] = [
   { id: 'profile', label: 'Profil', icon: 'user' },
 ];
 
+interface NavSnapshot {
+  tab: NavTab;
+  profileSection: ProfileSection;
+  levelsCtx: LevelsContext | null;
+  activeMiniGame: MiniGameType | null;
+  activeGame: {
+    page: number;
+    learnMode: LearnMode;
+    returnTo: 'home' | 'quran' | 'levels' | 'profile';
+    startSurah?: number;
+  } | null;
+}
+
+const HOME_SNAPSHOT: NavSnapshot = {
+  tab: 'home',
+  profileSection: 'menu',
+  levelsCtx: null,
+  activeMiniGame: null,
+  activeGame: null,
+};
+
+function isSameSnapshot(a: NavSnapshot, b: NavSnapshot): boolean {
+  return (
+    a.tab === b.tab &&
+    a.profileSection === b.profileSection &&
+    a.activeMiniGame === b.activeMiniGame &&
+    a.levelsCtx?.title === b.levelsCtx?.title &&
+    a.levelsCtx?.juz === b.levelsCtx?.juz &&
+    a.levelsCtx?.surah === b.levelsCtx?.surah &&
+    a.activeGame?.page === b.activeGame?.page &&
+    a.activeGame?.learnMode === b.activeGame?.learnMode &&
+    a.activeGame?.returnTo === b.activeGame?.returnTo &&
+    a.activeGame?.startSurah === b.activeGame?.startSurah
+  );
+}
+
+function isHomeSnapshot(s: NavSnapshot): boolean {
+  return (
+    s.tab === 'home' &&
+    s.profileSection === 'menu' &&
+    s.levelsCtx === null &&
+    s.activeMiniGame === null &&
+    s.activeGame === null
+  );
+}
+
 export default function App() {
   const [st, setSt] = useState<ProgressStore>(() => loadLS<ProgressStore>('sa3', {}));
   const [profile, setProfile] = useState<Profile>(() => {
@@ -92,6 +138,7 @@ export default function App() {
   const [tab, setTab] = useState<NavTab>('home');
   const [profileSection, setProfileSection] = useState<ProfileSection>('menu');
   const [levelsCtx, setLevelsCtx] = useState<LevelsContext | null>(null);
+  const [activeMiniGame, setActiveMiniGame] = useState<MiniGameType | null>(null);
   const [filterJuz, setFilterJuz] = useState(0);
   const [filterSurah, setFilterSurah] = useState(0);
   const [learnMode, setLearnMode] = useState<LearnMode>(() => {
@@ -99,12 +146,8 @@ export default function App() {
     if (saved === 'test' || saved === 'read' || saved === 'memorize') return saved;
     return st.rd ? 'read' : 'test';
   });
-  const [activeGame, setActiveGame] = useState<{
-    page: number;
-    learnMode: LearnMode;
-    returnTo: 'home' | 'quran' | 'levels' | 'profile';
-    startSurah?: number;
-  } | null>(null);
+  const [activeGame, setActiveGame] = useState<NavSnapshot['activeGame']>(null);
+  const [confirmExitApp, setConfirmExitApp] = useState(false);
 
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
@@ -116,6 +159,17 @@ export default function App() {
   stRef.current = st;
   logRef.current = log;
   profileRef.current = profile;
+
+  const navStackRef = useRef<NavSnapshot[]>([HOME_SNAPSHOT]);
+  const currentSnapRef = useRef<NavSnapshot>(HOME_SNAPSHOT);
+  const ignoreNextPopRef = useRef(0);
+  const allowingExitRef = useRef(false);
+  const historyInitRef = useRef(false);
+  const confirmExitRef = useRef(confirmExitApp);
+  const showAuthModalRef = useRef(showAuthModal);
+  const gameBackRef = useRef<(() => boolean) | null>(null);
+  confirmExitRef.current = confirmExitApp;
+  showAuthModalRef.current = showAuthModal;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -249,13 +303,165 @@ export default function App() {
     handleUpdateSt((prev) => ({ ...prev, rd: mode !== 'test' }));
   };
 
-  const handleNavigate = (nextTab: NavTab, section?: ProfileSection) => {
-    setTab(nextTab);
-    if (nextTab === 'profile') {
-      setProfileSection(section ?? 'menu');
-    }
-    setLevelsCtx(null);
+  const applySnapshot = useCallback((snap: NavSnapshot) => {
+    currentSnapRef.current = snap;
+    setTab(snap.tab);
+    setProfileSection(snap.profileSection);
+    setLevelsCtx(snap.levelsCtx);
+    setActiveMiniGame(snap.activeMiniGame);
+    setActiveGame(snap.activeGame);
     window.scrollTo(0, 0);
+  }, []);
+
+  const pushRoute = useCallback(
+    (nextSnap: NavSnapshot) => {
+      if (isSameSnapshot(currentSnapRef.current, nextSnap)) return;
+
+      if (isHomeSnapshot(nextSnap)) {
+        const stepsAboveGuard = navStackRef.current.length - 1;
+        navStackRef.current = [HOME_SNAPSHOT];
+        applySnapshot(HOME_SNAPSHOT);
+        if (stepsAboveGuard > 0) {
+          ignoreNextPopRef.current += 1;
+          window.history.go(-stepsAboveGuard);
+        }
+        return;
+      }
+
+      if (
+        navStackRef.current.length === 1 &&
+        window.history.state?.__qp !== 'guard' &&
+        window.history.state?.__qp !== 'step'
+      ) {
+        window.history.replaceState({ __qp: 'root' }, '');
+        window.history.pushState({ __qp: 'guard' }, '');
+      }
+
+      const nextStack = [...navStackRef.current, nextSnap];
+      navStackRef.current = nextStack;
+      window.history.pushState({ __qp: 'step', depth: nextStack.length - 1 }, '');
+      applySnapshot(nextSnap);
+    },
+    [applySnapshot],
+  );
+
+  const requestBack = useCallback(() => {
+    if (confirmExitRef.current) {
+      setConfirmExitApp(false);
+      return;
+    }
+    if (showAuthModalRef.current) {
+      setShowAuthModal(false);
+      return;
+    }
+    if (currentSnapRef.current.activeGame && gameBackRef.current?.()) {
+      return;
+    }
+    if (navStackRef.current.length > 1) {
+      if (window.history.state?.__qp === 'step') {
+        window.history.back();
+      } else {
+        const nextStack = navStackRef.current.slice(0, -1);
+        navStackRef.current = nextStack;
+        applySnapshot(nextStack[nextStack.length - 1] || HOME_SNAPSHOT);
+      }
+      return;
+    }
+    setConfirmExitApp(true);
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    if (!authReady || historyInitRef.current) return;
+    historyInitRef.current = true;
+    if (!window.history.state?.__qp) {
+      window.history.replaceState({ __qp: 'root' }, '');
+      window.history.pushState({ __qp: 'guard' }, '');
+    }
+    const ensureGuardOnInteraction = () => {
+      if (
+        !allowingExitRef.current &&
+        navStackRef.current.length === 1 &&
+        window.history.state?.__qp !== 'guard'
+      ) {
+        window.history.pushState({ __qp: 'guard' }, '');
+      }
+    };
+    window.addEventListener('pointerdown', ensureGuardOnInteraction, {
+      once: true,
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener('pointerdown', ensureGuardOnInteraction);
+    };
+  }, [authReady]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (allowingExitRef.current) return;
+      if (ignoreNextPopRef.current > 0) {
+        ignoreNextPopRef.current -= 1;
+        return;
+      }
+
+      if (confirmExitRef.current) {
+        setConfirmExitApp(false);
+        window.history.pushState({ __qp: 'guard' }, '');
+        return;
+      }
+
+      if (showAuthModalRef.current) {
+        setShowAuthModal(false);
+        window.history.pushState({ __qp: 'guard' }, '');
+        return;
+      }
+
+      if (currentSnapRef.current.activeGame && gameBackRef.current?.()) {
+        window.history.pushState(
+          { __qp: 'step', depth: Math.max(1, navStackRef.current.length - 1) },
+          '',
+        );
+        return;
+      }
+
+      if (navStackRef.current.length > 1) {
+        const nextStack = navStackRef.current.slice(0, -1);
+        navStackRef.current = nextStack;
+        const prevSnap = nextStack[nextStack.length - 1] || HOME_SNAPSHOT;
+        applySnapshot(prevSnap);
+        return;
+      }
+
+      window.history.pushState({ __qp: 'guard' }, '');
+      setConfirmExitApp(true);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [applySnapshot]);
+
+  const handleConfirmExitApp = () => {
+    setConfirmExitApp(false);
+    allowingExitRef.current = true;
+    const stepsBack = window.history.state?.__qp === 'guard' ? -2 : -1;
+    window.history.go(stepsBack);
+    window.setTimeout(() => {
+      try {
+        window.close();
+      } catch {
+        // Browser non-PWA mungkin memblokir window.close()
+      }
+      allowingExitRef.current = false;
+    }, 300);
+  };
+
+  const handleNavigate = (nextTab: NavTab, section?: ProfileSection) => {
+    pushRoute({
+      tab: nextTab,
+      profileSection: nextTab === 'profile' ? (section ?? 'menu') : 'menu',
+      levelsCtx: null,
+      activeMiniGame: null,
+      activeGame: null,
+    });
   };
 
   const handlePlayPage = (
@@ -264,7 +470,10 @@ export default function App() {
     returnTo: 'home' | 'quran' | 'levels' | 'profile',
     startSurah?: number,
   ) => {
-    setActiveGame({ page, learnMode: lm, returnTo, startSurah });
+    pushRoute({
+      ...currentSnapRef.current,
+      activeGame: { page, learnMode: lm, returnTo, startSurah },
+    });
   };
 
   const handleRecordProgress = useCallback(
@@ -391,8 +600,8 @@ export default function App() {
     await signOut(auth);
     setGuestMode(false);
     setShowAuthModal(false);
-    setTab('home');
-    setProfileSection('menu');
+    navStackRef.current = [HOME_SNAPSHOT];
+    applySnapshot(HOME_SNAPSHOT);
     showToast('Anda telah keluar dari akun');
   };
 
@@ -462,6 +671,42 @@ export default function App() {
         >
           {toastMsg}
         </div>
+        {confirmExitApp && (
+          <div
+            className="fixed inset-0 bg-black/55 flex items-center justify-center p-4 z-50"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exit-app-title"
+          >
+            <div className="bg-[var(--card)] rounded-[28px] p-5 sm:p-6 text-center max-w-[350px] w-full shadow-2xl">
+              <div className="grid place-items-center w-14 h-14 mx-auto mb-2.5 rounded-2xl bg-[#fee2e2] text-[#e5484d] text-[1.7rem]">
+                <Icon name="close" />
+              </div>
+              <h2 id="exit-app-title" className="text-[1.28rem] font-extrabold text-[var(--ink)]">
+                Keluar dari Quran Puzzle?
+              </h2>
+              <p className="text-[0.88rem] text-[var(--mut)] mt-1 mb-4">
+                Semua progres hafalanmu sudah tersimpan aman.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  className="q-btn w-full text-white"
+                  onClick={() => setConfirmExitApp(false)}
+                >
+                  Tetap di Sini
+                </button>
+                <button
+                  type="button"
+                  className="q-btn danger w-full text-white"
+                  onClick={handleConfirmExitApp}
+                >
+                  Ya, Keluar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </>
     );
   }
@@ -579,6 +824,8 @@ export default function App() {
                   log={log}
                   projectsCount={projects.length}
                   onStartPage={(p) => handlePlayPage(p, 'test', 'home')}
+                  onOpenQuran={() => handleNavigate('quran')}
+                  onOpenGames={() => handleNavigate('games')}
                   onOpenProjects={() => handleNavigate('profile', 'projects')}
                 />
               )}
@@ -595,11 +842,14 @@ export default function App() {
                   onChangeFilterJuz={setFilterJuz}
                   onChangeFilterSurah={setFilterSurah}
                   onOpenLevels={(ctx) => {
-                    setLevelsCtx(ctx);
-                    window.scrollTo(0, 0);
+                    pushRoute({
+                      ...currentSnapRef.current,
+                      tab: 'quran',
+                      levelsCtx: ctx,
+                      activeGame: null,
+                    });
                   }}
                   onPlayPage={handlePlayPage}
-                  onToast={showToast}
                 />
               )}
 
@@ -608,12 +858,8 @@ export default function App() {
                   st={st}
                   ctx={levelsCtx}
                   learnMode={learnMode}
-                  onBack={() => {
-                    setLevelsCtx(null);
-                    setTab('quran');
-                    window.scrollTo(0, 0);
-                  }}
-                  onPlayPage={(p, lm, origin) => handlePlayPage(p, lm, origin)}
+                  onBack={requestBack}
+                  onPlayPage={handlePlayPage}
                 />
               )}
 
@@ -623,6 +869,20 @@ export default function App() {
                   projects={projects}
                   qari={profile.rq}
                   bestMiniGameScore={profile.miniGameScore || 0}
+                  activeType={activeMiniGame}
+                  onChangeActiveType={(nextType) => {
+                    if (nextType === null) {
+                      if (currentSnapRef.current.activeMiniGame !== null) {
+                        requestBack();
+                      }
+                    } else if (nextType !== currentSnapRef.current.activeMiniGame) {
+                      pushRoute({
+                        ...currentSnapRef.current,
+                        tab: 'games',
+                        activeMiniGame: nextType,
+                      });
+                    }
+                  }}
                   onRecordAnswer={(correct, starsEarned) => {
                     handleRecordProgress(correct ? { c: 1, s: starsEarned } : { x: 1 });
                   }}
@@ -682,7 +942,19 @@ export default function App() {
                   directoryUsers={directoryUsers}
                   projects={projects}
                   activeSection={profileSection}
-                  onChangeSection={setProfileSection}
+                  onChangeSection={(nextSection) => {
+                    if (nextSection === 'menu') {
+                      if (currentSnapRef.current.profileSection !== 'menu') {
+                        requestBack();
+                      }
+                    } else if (nextSection !== currentSnapRef.current.profileSection) {
+                      pushRoute({
+                        ...currentSnapRef.current,
+                        tab: 'profile',
+                        profileSection: nextSection,
+                      });
+                    }
+                  }}
                   onUpdateProfile={handleUpdateProfile}
                   onResetAll={handleResetAll}
                   onCreateProject={async (input) => {
@@ -721,27 +993,62 @@ export default function App() {
           onSaveLastPage={handleSaveLastPage}
           onPlayTone={(freq, dur) => playTone(profile.sound, freq, dur)}
           onToast={showToast}
+          backHandlerRef={gameBackRef}
           onExit={() => {
-            const ret = activeGame.returnTo;
-            setActiveGame(null);
-            if (ret === 'home') {
-              setTab('home');
-              setLevelsCtx(null);
-            } else if (ret === 'profile') {
-              setTab('profile');
-              setLevelsCtx(null);
-            } else if (ret === 'quran') {
-              setTab('quran');
-              setLevelsCtx(null);
+            if (navStackRef.current.length > 1) {
+              requestBack();
             } else {
-              setTab('quran');
+              const ret = activeGame.returnTo;
+              applySnapshot({
+                tab: ret === 'home' ? 'home' : ret === 'profile' ? 'profile' : 'quran',
+                profileSection: 'menu',
+                levelsCtx: null,
+                activeMiniGame: null,
+                activeGame: null,
+              });
             }
-            window.scrollTo(0, 0);
           }}
         />
       )}
 
       <OfflineIndicator />
+
+      {confirmExitApp && (
+        <div
+          className="fixed inset-0 bg-black/55 flex items-center justify-center p-4 z-50"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exit-app-title"
+        >
+          <div className="bg-[var(--card)] rounded-[28px] p-5 sm:p-6 text-center max-w-[350px] w-full shadow-2xl">
+            <div className="grid place-items-center w-14 h-14 mx-auto mb-2.5 rounded-2xl bg-[#fee2e2] text-[#e5484d] text-[1.7rem]">
+              <Icon name="close" />
+            </div>
+            <h2 id="exit-app-title" className="text-[1.28rem] font-extrabold text-[var(--ink)]">
+              Keluar dari Quran Puzzle?
+            </h2>
+            <p className="text-[0.88rem] text-[var(--mut)] mt-1 mb-4">
+              Semua progres hafalanmu sudah tersimpan aman.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                className="q-btn w-full text-white"
+                onClick={() => setConfirmExitApp(false)}
+              >
+                Tetap di Sini
+              </button>
+              <button
+                type="button"
+                className="q-btn danger w-full text-white"
+                onClick={handleConfirmExitApp}
+              >
+                Ya, Keluar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div
         role="status"

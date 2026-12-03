@@ -10,7 +10,12 @@ import type { AyahRef, IconName, MemorizationProject, ProgressStore } from '../t
 import { ALL, AR, JP, JS, PSU, Q, SP, ar, ord, pageAyahs, rng, sName, toks } from '../utils/quran';
 import { Icon } from './Icons';
 
-type MiniGameType = 'puzzle_ayat' | 'tebak_surat' | 'tebak_ayat' | 'ujung_ayat' | 'tebak_fakta';
+export type MiniGameType =
+  | 'puzzle_ayat'
+  | 'tebak_surat'
+  | 'tebak_ayat'
+  | 'ujung_ayat'
+  | 'tebak_fakta';
 type QuizSource = 'hafalan' | 'surat' | 'halaman' | 'juz30' | 'semua';
 
 interface QuizOption {
@@ -65,6 +70,8 @@ interface MiniGamesViewProps {
   projects: MemorizationProject[];
   qari: string;
   bestMiniGameScore: number;
+  activeType?: MiniGameType | null;
+  onChangeActiveType?: (type: MiniGameType | null) => void;
   onRecordAnswer: (correct: boolean, starsEarned: number) => void;
   onFinishGame: (roundScore: number) => void;
   onPlayTone: (freq: number, dur?: number) => void;
@@ -474,6 +481,8 @@ export function MiniGamesView({
   projects,
   qari,
   bestMiniGameScore,
+  activeType: controlledActiveType,
+  onChangeActiveType,
   onRecordAnswer,
   onFinishGame,
   onPlayTone,
@@ -483,13 +492,22 @@ export function MiniGamesView({
   const [quizSource, setQuizSource] = useState<QuizSource>('hafalan');
   const [selectedSurah, setSelectedSurah] = useState<number>(1);
   const [selectedPage, setSelectedPage] = useState<number>(1);
-  const [activeType, setActiveType] = useState<MiniGameType | null>(null);
+  const [internalActiveType, setInternalActiveType] = useState<MiniGameType | null>(null);
+  const activeType = controlledActiveType !== undefined ? controlledActiveType : internalActiveType;
+  const setActiveType = useCallback(
+    (next: MiniGameType | null) => {
+      if (onChangeActiveType) onChangeActiveType(next);
+      else setInternalActiveType(next);
+    },
+    [onChangeActiveType],
+  );
   const [roundTotal, setRoundTotal] = useState<number>(TOTAL_QUESTIONS);
   const [questionIdx, setQuestionIdx] = useState(0);
   const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [placedPieces, setPlacedPieces] = useState<Record<number, number>>({});
   const [hearts, setHearts] = useState(MAX_HEARTS);
+  const [puzzleHints, setPuzzleHints] = useState(3);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -603,6 +621,18 @@ export function MiniGamesView({
     return `Surat ${names} • ${pagePool.ayahs.length} ayat`;
   }, [selectedPage, pagePool.ayahs.length]);
 
+  const stopQuizAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeType) {
+      stopQuizAudio();
+    }
+  }, [activeType, stopQuizAudio]);
+
   useEffect(() => {
     return () => {
       if (audioRef.current) {
@@ -610,12 +640,6 @@ export function MiniGamesView({
         audioRef.current = null;
       }
     };
-  }, []);
-
-  const stopQuizAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
   }, []);
 
   const playQuestionAudio = (s?: number, a?: number) => {
@@ -658,6 +682,7 @@ export function MiniGamesView({
     setHoveredSlot(null);
     hoveredSlotRef.current = null;
     setHearts(MAX_HEARTS);
+    setPuzzleHints(3);
     setScore(0);
     setStreak(0);
     setCorrectCount(0);
@@ -882,6 +907,35 @@ export function MiniGamesView({
     }
   };
 
+  const handlePuzzleHint = () => {
+    if (!question?.puzzle || selectedIdx !== null || finished || puzzleHints <= 0) return;
+    const { tokens, blankIndices, pieces } = question.puzzle;
+    const targetSlot = blankIndices.find((slotIdx) => {
+      const pid = placedPieces[slotIdx];
+      const chosen = pieces.find((p) => p.id === pid);
+      return !chosen || chosen.text !== tokens[slotIdx]?.text;
+    });
+    if (targetSlot === undefined) return;
+
+    const neededText = tokens[targetSlot].text;
+    const usedIds = new Set(Object.values(placedPieces));
+    const matchingPiece =
+      pieces.find((p) => p.text === neededText && !usedIds.has(p.id)) ||
+      pieces.find((p) => p.text === neededText);
+    if (!matchingPiece) return;
+
+    setPlacedPieces((prev) => {
+      const next = { ...prev };
+      for (const [k, v] of Object.entries(next)) {
+        if (v === matchingPiece.id) delete next[Number(k)];
+      }
+      next[targetSlot] = matchingPiece.id;
+      return next;
+    });
+    setPuzzleHints((h) => Math.max(0, h - 1));
+    onPlayTone(660, 0.08);
+  };
+
   const handleNextQuestion = () => {
     if (!activeType) return;
     stopQuizAudio();
@@ -1014,71 +1068,109 @@ export function MiniGamesView({
           </div>
 
           {quizSource === 'surat' && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-[var(--line)]">
-              <label
-                htmlFor="mg-surah-select"
-                className="text-[0.82rem] font-extrabold text-[var(--ink)] shrink-0"
-              >
-                Pilih Surat:
-              </label>
-              <select
-                id="mg-surah-select"
-                value={selectedSurah}
-                onChange={(e) => setSelectedSurah(Number(e.target.value))}
-                className="q-input flex-1 min-h-[42px] text-[0.88rem] font-bold"
-              >
-                {Array.from({ length: 114 }, (_, idx) => {
-                  const s = idx + 1;
-                  return (
-                    <option key={s} value={s}>
-                      {s}. {sName(s)} ({AR[s - 1]}) — {Q[s - 1][1].length} ayat
-                    </option>
-                  );
-                })}
-              </select>
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--line)]">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <label
+                  htmlFor="mg-surah-select"
+                  className="text-[0.84rem] font-extrabold text-[var(--ink)] shrink-0"
+                >
+                  Pilih Surat:
+                </label>
+                <select
+                  id="mg-surah-select"
+                  value={selectedSurah}
+                  onChange={(e) => setSelectedSurah(Number(e.target.value))}
+                  className="q-input flex-1 min-h-[44px] text-[0.9rem] font-bold"
+                >
+                  {Array.from({ length: 114 }, (_, idx) => {
+                    const s = idx + 1;
+                    return (
+                      <option key={s} value={s}>
+                        {s}. {sName(s)} ({AR[s - 1]}) — {Q[s - 1][1].length} ayat
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[0.74rem] font-bold text-[var(--mut)] mr-1">Favorit anak:</span>
+                {[1, 114, 113, 112, 78, 67].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSelectedSurah(s)}
+                    className={`q-chip !min-h-[34px] !py-1 !px-3 text-[0.76rem] ${
+                      selectedSurah === s ? 'on' : ''
+                    }`}
+                  >
+                    {sName(s)}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
           {quizSource === 'halaman' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--line)]">
-              <div className="flex items-center gap-2">
-                <span className="text-[0.82rem] font-extrabold text-[var(--ink)] shrink-0">
-                  Halaman Mushaf:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPage((p) => Math.max(1, p - 1))}
-                  disabled={selectedPage <= 1}
-                  aria-label="Halaman sebelumnya"
-                  className="ac-sq !w-9 !h-9 text-[0.9rem]"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  value={selectedPage}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    if (!Number.isNaN(val)) {
-                      setSelectedPage(Math.max(1, Math.min(604, Math.floor(val) || 1)));
-                    }
-                  }}
-                  aria-label="Nomor halaman mushaf"
-                  className="q-input w-20 text-center font-extrabold tabular min-h-[38px] !py-1"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSelectedPage((p) => Math.min(604, p + 1))}
-                  disabled={selectedPage >= 604}
-                  aria-label="Halaman berikutnya"
-                  className="ac-sq !w-9 !h-9 text-[0.9rem]"
-                >
-                  +
-                </button>
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--line)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[0.84rem] font-extrabold text-[var(--ink)] shrink-0">
+                    Halaman Mushaf:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPage((p) => Math.max(1, p - 1))}
+                    disabled={selectedPage <= 1}
+                    aria-label="Halaman sebelumnya"
+                    className="ac-sq"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    max={604}
+                    value={selectedPage}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!Number.isNaN(val)) {
+                        setSelectedPage(Math.max(1, Math.min(604, Math.floor(val) || 1)));
+                      }
+                    }}
+                    aria-label="Nomor halaman mushaf"
+                    className="q-input w-20 text-center font-extrabold tabular min-h-[42px] !py-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPage((p) => Math.min(604, p + 1))}
+                    disabled={selectedPage >= 604}
+                    aria-label="Halaman berikutnya"
+                    className="ac-sq"
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="text-[0.8rem] font-bold text-[var(--mut)]">{pageSurahSummary}</span>
               </div>
-              <span className="text-[0.8rem] font-bold text-[var(--mut)]">{pageSurahSummary}</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[0.74rem] font-bold text-[var(--mut)] mr-1">Cepat:</span>
+                {[
+                  [1, 'Hal. 1 (Al-Fatihah)'],
+                  [582, 'Hal. 582 (Juz 30)'],
+                  [604, 'Hal. 604 (3 Qul)'],
+                ].map(([pgNum, lbl]) => (
+                  <button
+                    key={pgNum}
+                    type="button"
+                    onClick={() => setSelectedPage(Number(pgNum))}
+                    className={`q-chip !min-h-[34px] !py-1 !px-3 text-[0.76rem] ${
+                      selectedPage === pgNum ? 'on' : ''
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1091,7 +1183,9 @@ export function MiniGamesView({
                 key={card.id}
                 type="button"
                 onClick={() => startGame(card.id)}
-                className="q-card text-left flex items-start gap-3.5 hover:ring-2 hover:ring-[#4a9be0] active:translate-y-[3px] transition-all"
+                className={`q-card text-left flex items-start gap-3.5 hover:ring-2 hover:ring-[#4a9be0] active:translate-y-[3px] transition-all ${
+                  card.id === 'puzzle_ayat' ? 'md:col-span-2' : ''
+                }`}
                 style={{
                   background: `linear-gradient(155deg, color-mix(in srgb, ${card.accent} 10%, var(--card)) 0%, var(--card) 68%)`,
                 }}
@@ -1281,21 +1375,25 @@ export function MiniGamesView({
                         dragState?.active && dragState.fromSlot === slotIdx;
 
                       if (!placedPiece) {
+                        const blankOrder = blankIndices.indexOf(slotIdx) + 1;
                         return (
                           <div
                             key={`slot-${slotIdx}`}
                             ref={(el) => {
                               slotRefs.current[slotIdx] = el;
                             }}
-                            className={`inline-flex items-center justify-center gap-1 min-w-[76px] sm:min-w-[92px] min-h-[46px] px-3 py-1 rounded-[15px] border-2 border-dashed transition-all ${
+                            className={`inline-flex items-center justify-center gap-1.5 min-w-[84px] sm:min-w-[98px] min-h-[50px] px-3 py-1.5 rounded-[16px] border-2 border-dashed transition-all ${
                               isHovered
                                 ? 'border-[#ff7a00] bg-[#ff7a00]/20 text-[#b45309] dark:text-[#ffd23f] scale-105 ring-4 ring-[#ff7a00]/25'
                                 : isNextTarget
                                   ? 'border-[#f5b800] bg-[#ffe27a]/45 text-[#8a5b00] dark:text-[#ffd23f]'
-                                  : 'border-[#8bc34a] bg-white/75 dark:bg-[#1a2b3c]/70 text-[var(--mut)]'
+                                  : 'border-[#8bc34a] bg-white/80 dark:bg-[#1a2b3c]/70 text-[var(--mut)]'
                             }`}
                           >
-                            <Icon name="puzzle" className="text-[1.02rem] opacity-80" />
+                            <Icon name="puzzle" className="text-[1.08rem] opacity-85" />
+                            <span className="text-[0.76rem] font-extrabold tabular opacity-80">
+                              {blankOrder}
+                            </span>
                           </div>
                         );
                       }
@@ -1400,12 +1498,21 @@ export function MiniGamesView({
                         })}
                       </div>
 
-                      <div className="flex items-center justify-center gap-2.5 pt-1">
+                      <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          disabled={puzzleHints <= 0}
+                          onClick={handlePuzzleHint}
+                          className="tool-btn min-h-[44px] px-4 text-[0.84rem]"
+                        >
+                          <Icon name="bulb" className="text-[#f5b800]" />
+                          Petunjuk <b className="tabular">{puzzleHints}</b>
+                        </button>
                         {Object.keys(placedPieces).length > 0 && (
                           <button
                             type="button"
                             onClick={() => setPlacedPieces({})}
-                            className="q-btn ghost min-h-[42px] px-4 text-[0.84rem]"
+                            className="q-btn ghost min-h-[44px] px-4 text-[0.84rem]"
                           >
                             <Icon name="refresh" />
                             Kosongkan
@@ -1415,7 +1522,7 @@ export function MiniGamesView({
                           type="button"
                           disabled={emptyIndices.length > 0}
                           onClick={handleCheckPuzzle}
-                          className="q-btn min-h-[44px] px-6 text-[0.92rem] text-white"
+                          className="q-btn min-h-[46px] px-6 text-[0.94rem] text-white"
                         >
                           <Icon name="checkc" />
                           Cek Susunan

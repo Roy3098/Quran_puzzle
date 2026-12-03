@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { BrowseMode, LearnMode, LevelsContext, ProgressStore } from '../types';
 import { AR, JP, PSU, Q, SP, juzSur, rng, sName } from '../utils/quran';
 import { doneCount } from '../utils/storage';
@@ -16,7 +16,6 @@ interface LearnViewProps {
   onChangeFilterSurah: (s: number) => void;
   onOpenLevels: (ctx: LevelsContext) => void;
   onPlayPage: (page: number, lm: LearnMode, origin: 'quran' | 'levels', startSurah?: number) => void;
-  onToast: (msg: string) => void;
 }
 
 export function LearnView({
@@ -31,18 +30,8 @@ export function LearnView({
   onChangeFilterSurah,
   onOpenLevels,
   onPlayPage,
-  onToast,
 }: LearnViewProps) {
-  const [jumpValue, setJumpValue] = useState('');
-
-  const handleJump = () => {
-    const p = Math.floor(Number(jumpValue));
-    if (p >= 1 && p <= 604) {
-      onPlayPage(p, learnMode, 'quran');
-    } else {
-      onToast('Isi nomor halaman 1–604');
-    }
-  };
+  const [surahSearch, setSurahSearch] = useState('');
 
   const surahOptions = filterJuz
     ? juzSur(filterJuz)
@@ -52,121 +41,143 @@ export function LearnView({
     ? [filterJuz]
     : Array.from({ length: 30 }, (_, i) => i + 1);
 
-  const jumpLabel =
-    learnMode === 'test' ? 'Main' : learnMode === 'read' ? 'Baca' : 'Hafal';
-  const jumpIcon =
-    learnMode === 'test' ? 'play' : learnMode === 'read' ? 'quran' : 'refresh';
+  const filteredSurahs = useMemo(() => {
+    const q = surahSearch.trim().toLowerCase();
+    return Q.map(([, ayahs], i) => ({
+      s: i + 1,
+      ayahs,
+      name: sName(i + 1),
+      arName: AR[i],
+    })).filter((item) => {
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        String(item.s) === q ||
+        item.arName.includes(surahSearch.trim())
+      );
+    });
+  }, [surahSearch]);
 
   const modeHint =
     learnMode === 'test'
-      ? 'Susun ayat kata demi kata untuk menguji kekuatan hafalan Anda.'
+      ? 'Susun kata ayat yang hilang sambil mengumpulkan bintang!'
       : learnMode === 'read'
-        ? 'Baca mushaf atau terjemah disertai lantunan audio ayat pilihan.'
-        : 'Putar ayat berulang otomatis dengan opsi samarkan ayat untuk menghafal.';
+        ? 'Baca mushaf atau terjemah sambil mendengarkan suara qari.'
+        : 'Putar ayat berulang otomatis dan samarkan ayat untuk latihan hafalan.';
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4">
       <div>
         <h2 className="text-[1.5rem] sm:text-[1.65rem] font-extrabold">My Quran</h2>
-        <p className="text-[0.84rem] sm:text-[0.88rem] font-semibold text-[var(--ink)]/75 mt-0.5">
+        <p className="text-[0.86rem] sm:text-[0.9rem] font-semibold text-[var(--ink)]/80 mt-0.5">
           {modeHint}
         </p>
       </div>
 
       {/* Pemisahan jelas antara Tes Hafalan (Latihan Uji) dengan Baca & Menghafal (Mushaf & Audio) */}
       <div
-        className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-3"
+        className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] gap-3"
         role="tablist"
         aria-label="Mode belajar"
       >
-        <div className="rounded-[22px] bg-[var(--card)] p-2 shadow-[var(--sh)] flex flex-col gap-1.5">
-          <span className="px-2 pt-0.5 text-[0.68rem] font-extrabold uppercase tracking-wider text-[var(--p2)]">
-            Latihan Uji
+        <div className="rounded-[24px] bg-[var(--card)] p-2.5 shadow-[var(--sh)] flex flex-col gap-2">
+          <span className="px-2 pt-0.5 text-[0.72rem] font-extrabold text-[var(--p2)]">
+            Latihan Uji Hafalan
           </span>
           <button
             type="button"
             role="tab"
             aria-selected={learnMode === 'test'}
-            className={`w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-[16px] font-[var(--hd)] text-[0.9rem] transition-all ${
+            className={`w-full min-h-[54px] flex items-center justify-center gap-2.5 px-3.5 py-2.5 rounded-[18px] font-[var(--hd)] transition-all ${
               learnMode === 'test'
-                ? 'bg-gradient-to-b from-[#68a50f] to-[#528807] text-white font-extrabold shadow-[0_3px_0_#3c6704]'
+                ? 'bg-gradient-to-b from-[#68a50f] to-[#528807] text-white font-extrabold shadow-[0_4px_0_#3c6704]'
                 : 'bg-[var(--soft)]/65 text-[var(--ink)] font-bold hover:bg-[var(--soft)]'
             }`}
             onClick={() => onChangeLearnMode('test')}
           >
             <Icon
               name="puzzle"
-              className={learnMode === 'test' ? 'text-white' : 'text-[var(--p2)]'}
+              className={`text-[1.2rem] ${learnMode === 'test' ? 'text-white' : 'text-[var(--p2)]'}`}
             />
-            <span>Tes Hafalan</span>
+            <span className="text-left leading-tight">
+              <span className="block text-[0.95rem]">Tes Hafalan</span>
+              <span
+                className={`block text-[0.72rem] font-semibold ${
+                  learnMode === 'test' ? 'text-white/90' : 'text-[var(--mut)]'
+                }`}
+              >
+                Susun kata ayat
+              </span>
+            </span>
           </button>
         </div>
 
-        <div className="rounded-[22px] bg-[var(--card)] p-2 shadow-[var(--sh)] flex flex-col gap-1.5">
-          <span className="px-2 pt-0.5 text-[0.68rem] font-extrabold uppercase tracking-wider text-[#2f78b8] dark:text-[#7cc4ff]">
+        <div className="rounded-[24px] bg-[var(--card)] p-2.5 shadow-[var(--sh)] flex flex-col gap-2">
+          <span className="px-2 pt-0.5 text-[0.72rem] font-extrabold text-[#2f78b8] dark:text-[#7cc4ff]">
             Mushaf &amp; Audio
           </span>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               role="tab"
               aria-selected={learnMode === 'read'}
-              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[16px] font-[var(--hd)] text-[0.82rem] sm:text-[0.88rem] whitespace-nowrap transition-all ${
+              className={`min-h-[54px] flex items-center justify-center gap-2 px-2.5 py-2 rounded-[18px] font-[var(--hd)] transition-all ${
                 learnMode === 'read'
-                  ? 'bg-gradient-to-b from-[#4a9be0] to-[#2f78b8] text-white font-extrabold shadow-[0_3px_0_#21598c]'
+                  ? 'bg-gradient-to-b from-[#4a9be0] to-[#2f78b8] text-white font-extrabold shadow-[0_4px_0_#21598c]'
                   : 'bg-[color-mix(in_srgb,#4a9be0_10%,var(--card))] text-[var(--ink)] font-bold hover:bg-[color-mix(in_srgb,#4a9be0_18%,var(--card))]'
               }`}
               onClick={() => onChangeLearnMode('read')}
             >
               <Icon
                 name="headset"
-                className={learnMode === 'read' ? 'text-white' : 'text-[#2f78b8] dark:text-[#7cc4ff]'}
+                className={`text-[1.15rem] shrink-0 ${
+                  learnMode === 'read' ? 'text-white' : 'text-[#2f78b8] dark:text-[#7cc4ff]'
+                }`}
               />
-              <span>Baca &amp; dengar</span>
+              <span className="text-left leading-tight min-w-0">
+                <span className="block text-[0.86rem] sm:text-[0.92rem] truncate">
+                  Baca &amp; dengar
+                </span>
+                <span
+                  className={`block text-[0.7rem] font-semibold truncate ${
+                    learnMode === 'read' ? 'text-white/90' : 'text-[var(--mut)]'
+                  }`}
+                >
+                  Simak audio
+                </span>
+              </span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={learnMode === 'memorize'}
-              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[16px] font-[var(--hd)] text-[0.82rem] sm:text-[0.88rem] whitespace-nowrap transition-all ${
+              className={`min-h-[54px] flex items-center justify-center gap-2 px-2.5 py-2 rounded-[18px] font-[var(--hd)] transition-all ${
                 learnMode === 'memorize'
-                  ? 'bg-gradient-to-b from-[#4a9be0] to-[#2f78b8] text-white font-extrabold shadow-[0_3px_0_#21598c]'
+                  ? 'bg-gradient-to-b from-[#4a9be0] to-[#2f78b8] text-white font-extrabold shadow-[0_4px_0_#21598c]'
                   : 'bg-[color-mix(in_srgb,#4a9be0_10%,var(--card))] text-[var(--ink)] font-bold hover:bg-[color-mix(in_srgb,#4a9be0_18%,var(--card))]'
               }`}
               onClick={() => onChangeLearnMode('memorize')}
             >
               <Icon
                 name="refresh"
-                className={learnMode === 'memorize' ? 'text-white' : 'text-[#2f78b8] dark:text-[#7cc4ff]'}
+                className={`text-[1.15rem] shrink-0 ${
+                  learnMode === 'memorize' ? 'text-white' : 'text-[#2f78b8] dark:text-[#7cc4ff]'
+                }`}
               />
-              <span>Menghafal</span>
+              <span className="text-left leading-tight min-w-0">
+                <span className="block text-[0.86rem] sm:text-[0.92rem] truncate">Menghafal</span>
+                <span
+                  className={`block text-[0.7rem] font-semibold truncate ${
+                    learnMode === 'memorize' ? 'text-white/90' : 'text-[var(--mut)]'
+                  }`}
+                >
+                  Ulang otomatis
+                </span>
+              </span>
             </button>
           </div>
         </div>
       </div>
-
-      <form
-        className="flex gap-2 items-center"
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleJump();
-        }}
-      >
-        <input
-          type="number"
-          min={1}
-          max={604}
-          value={jumpValue}
-          onChange={(e) => setJumpValue(e.target.value)}
-          placeholder="Loncat ke halaman 1–604"
-          className="q-input flex-1 min-w-0"
-          aria-label="Nomor halaman mushaf 1 sampai 604"
-        />
-        <button type="submit" className="q-btn shrink-0">
-          <Icon name={jumpIcon} />
-          {jumpLabel}
-        </button>
-      </form>
 
       {/* Tiga tab: Juz, Surat, Halaman */}
       <div className="q-tabs" role="tablist" aria-label="Tampilan daftar Al-Qur’an">
@@ -222,7 +233,7 @@ export function LearnView({
                     pages: ps,
                   })
                 }
-                className={`flex items-center gap-2.5 sm:gap-3 text-left w-full rounded-[22px] px-3.5 py-3 min-h-[62px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
+                className={`flex items-center gap-3 text-left w-full rounded-[22px] px-3.5 py-3.5 min-h-[70px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
                   isOk
                     ? 'is-ok ring-2 ring-[#7cb518] bg-[var(--soft)]'
                     : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
@@ -232,8 +243,8 @@ export function LearnView({
                   <span>{j}</span>
                 </span>
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <b className="text-[0.98rem] font-extrabold">Juz {j}</b>
-                  <small className="text-[var(--mut)] text-[0.76rem] truncate">
+                  <b className="text-[1rem] font-extrabold">Juz {j}</b>
+                  <small className="text-[var(--mut)] text-[0.78rem] truncate">
                     {sName(ss[0])}
                     {ss.length > 1 ? ` sampai ${sName(ss[ss.length - 1])}` : ''}
                   </small>
@@ -244,7 +255,7 @@ export function LearnView({
                     />
                   </span>
                 </span>
-                <span className="text-[0.8rem] font-extrabold text-[var(--mut)] tabular">
+                <span className="text-[0.82rem] font-extrabold text-[var(--mut)] tabular">
                   {d}/{ps.length}
                 </span>
               </button>
@@ -253,43 +264,58 @@ export function LearnView({
         </div>
       )}
 
-      {/* Tab Surat -> pilih Surat -> langsung masuk ke mushaf tanpa pilih halaman */}
+      {/* Tab Surat -> cari cepat & pilih Surat -> langsung masuk ke mushaf */}
       {mode === 'surah' && (
-        <div className="grid gap-2.5 grid-cols-1 min-[520px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
-          {Q.map(([, ayahs], i) => {
-            const s = i + 1;
-            const [a, b] = SP[s];
-            const pages = rng(a, b);
-            const isOk = doneCount(st, pages) === pages.length;
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={() => onPlayPage(a, learnMode, 'quran', s)}
-                className={`flex items-center gap-3 text-left w-full rounded-[22px] px-3.5 py-3 min-h-[64px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
-                  isOk
-                    ? 'is-ok ring-2 ring-[#7cb518] bg-[var(--soft)]'
-                    : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
-                }`}
-              >
-                <span className="sn">
-                  <span>{s}</span>
-                </span>
-                <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <b className="text-[0.98rem] font-extrabold">{sName(s)}</b>
-                  <small className="text-[var(--mut)] text-[0.76rem] truncate tabular">
-                    {ayahs.length} ayat · Mulai hal. {a}
-                  </small>
-                </span>
-                <span
-                  className="text-[1.45rem] leading-[1.3] font-normal"
-                  style={{ fontFamily: 'var(--ar)', direction: 'rtl' }}
+        <div className="flex flex-col gap-3">
+          <input
+            type="search"
+            value={surahSearch}
+            onChange={(e) => setSurahSearch(e.target.value)}
+            placeholder="Cari nama surat atau nomor (contoh: Al-Mulk, An-Nas, 78)..."
+            aria-label="Cari nama atau nomor surat"
+            className="q-input font-semibold"
+          />
+
+          <div className="grid gap-2.5 grid-cols-1 min-[520px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
+            {filteredSurahs.map(({ s, ayahs, name, arName }) => {
+              const [a, b] = SP[s];
+              const pages = rng(a, b);
+              const isOk = doneCount(st, pages) === pages.length;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onPlayPage(a, learnMode, 'quran', s)}
+                  className={`flex items-center gap-3 text-left w-full rounded-[22px] px-3.5 py-3.5 min-h-[70px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
+                    isOk
+                      ? 'is-ok ring-2 ring-[#7cb518] bg-[var(--soft)]'
+                      : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
+                  }`}
                 >
-                  {AR[i]}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="sn">
+                    <span>{s}</span>
+                  </span>
+                  <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                    <b className="text-[1rem] font-extrabold">{name}</b>
+                    <small className="text-[var(--mut)] text-[0.78rem] truncate tabular">
+                      {ayahs.length} ayat · Hal. {a}
+                    </small>
+                  </span>
+                  <span
+                    className="text-[1.5rem] leading-[1.3] font-normal"
+                    style={{ fontFamily: 'var(--ar)', direction: 'rtl' }}
+                  >
+                    {arName}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {filteredSurahs.length === 0 && (
+            <div className="q-card text-center py-6 text-[var(--mut)] font-semibold">
+              Surat tidak ditemukan. Coba ketik nama lain, misalnya “Al-Fatihah”.
+            </div>
+          )}
         </div>
       )}
 
@@ -358,14 +384,14 @@ export function LearnView({
                         key={p}
                         type="button"
                         onClick={() => onPlayPage(p, learnMode, 'quran')}
-                        className={`relative rounded-[18px] py-2.5 px-2 text-center min-h-[62px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
+                        className={`relative rounded-[18px] py-2.5 px-2 text-center min-h-[64px] shadow-[var(--sh)] active:translate-y-[3px] active:shadow-[0_2px_0_rgba(19,42,62,0.1)] transition-all ${
                           isDone
                             ? 'bg-[var(--soft)] ring-2 ring-[#7cb518]'
                             : 'bg-[var(--card)] hover:ring-2 hover:ring-[#7cb518]'
                         }`}
                       >
                         <b className="block font-[var(--hd)] text-[1.12rem] tabular">{p}</b>
-                        <small className="block text-[0.68rem] text-[var(--mut)] truncate">
+                        <small className="block text-[0.7rem] text-[var(--mut)] truncate">
                           {sName(ss[0])}
                           {ss.length > 1 ? ` +${ss.length - 1}` : ''}
                         </small>
@@ -384,10 +410,8 @@ export function LearnView({
         </div>
       )}
 
-      <p className="text-[0.82rem] sm:text-[0.86rem] text-[var(--mut)] mt-2">
-        Isi tiap halaman mengikuti data halaman Tanzil (604 halaman, 15 baris, halaman 1–2 lebih
-        pendek). Pemenggalan baris diperkirakan, belum identik dengan cetakan. Teks Al-Qur’an:
-        Tanzil Project (tanzil.net), CC BY 3.0, tanpa perubahan.
+      <p className="text-[0.78rem] text-[var(--mut)] mt-1">
+        Teks Al-Qur’an: Tanzil Project (tanzil.net), 604 halaman mushaf.
       </p>
     </div>
   );

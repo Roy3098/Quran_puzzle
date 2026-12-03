@@ -1,4 +1,9 @@
-import { DEF_TAFSIR_SETTINGS, type TafsirFontSize, type TafsirSettings } from '../utils/tafsirPrefs';
+import {
+  DEF_TAFSIR_SETTINGS,
+  TAFSIR_SOURCES,
+  type TafsirFontSize,
+  type TafsirSettings,
+} from '../utils/tafsirPrefs';
 import { Icon } from './Icons';
 
 interface TafsirSettingsModalProps {
@@ -69,7 +74,7 @@ export function TafsirSettingsModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-[var(--card)] text-[var(--ink)] w-full sm:max-w-[440px] max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] flex flex-col shadow-2xl border border-[var(--line)] overflow-hidden">
+      <div className="bg-[var(--card)] text-[var(--ink)] w-full sm:max-w-[460px] max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] flex flex-col shadow-2xl border border-[var(--line)] overflow-hidden">
         <div
           className="w-10 h-1 rounded-full bg-[var(--line)] mx-auto mt-2.5 sm:hidden shrink-0"
           aria-hidden="true"
@@ -80,7 +85,7 @@ export function TafsirSettingsModal({
               Pengaturan Tafsir &amp; Terjemah
             </h3>
             <p className="text-[0.76rem] text-[var(--mut)]">
-              Sesuaikan tampilan terjemahan dan tafsir Kemenag RI
+              Pilih kitab tafsir (default Ibnu Katsir Indonesia) dan tampilan bacaan
             </p>
           </div>
           <button
@@ -93,17 +98,68 @@ export function TafsirSettingsModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col gap-3">
+        <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col gap-3.5">
+          {/* Pilihan Kitab Tafsir */}
+          <div className="flex flex-col gap-2">
+            <span className="text-[0.86rem] font-extrabold">Pilih Kitab Tafsir</span>
+            <div className="grid grid-cols-1 gap-2">
+              {TAFSIR_SOURCES.map((src) => {
+                const selected = settings.source === src.id;
+                return (
+                  <button
+                    key={src.id}
+                    type="button"
+                    onClick={() => onUpdate({ source: src.id, enabled: true })}
+                    className={`flex items-start justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left min-h-[48px] transition-colors ${
+                      selected
+                        ? 'border-[#528807] bg-[var(--soft)] shadow-xs'
+                        : 'border-[var(--line)] bg-[var(--bg)] hover:border-[#7cb518]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <b className="text-[0.88rem] font-extrabold text-[var(--ink)]">
+                          {src.name}
+                        </b>
+                        {src.id === 'ibn_katsir' && (
+                          <span className="rounded-lg bg-[#528807] px-1.5 py-0.5 text-[0.68rem] font-extrabold text-white">
+                            Default
+                          </span>
+                        )}
+                        <span className="rounded-lg border border-[var(--line)] bg-[var(--card)] px-1.5 py-0.5 text-[0.68rem] font-bold text-[var(--mut)]">
+                          {src.langLabel}
+                        </span>
+                      </div>
+                      <span className="block text-[0.74rem] text-[var(--mut)] mt-0.5 leading-snug">
+                        {src.author} · {src.description}
+                      </span>
+                    </div>
+                    <span
+                      className={`mt-0.5 grid place-items-center w-6 h-6 rounded-full border shrink-0 ${
+                        selected
+                          ? 'bg-[#528807] border-[#3c6704] text-white'
+                          : 'border-[var(--line)] bg-[var(--card)] text-transparent'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <Icon name="check" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-1">
             <ToggleRow
               label="Tampilkan Terjemah Indonesia"
-              desc="Menampilkan terjemahan Kemenag RI di bawah setiap ayat"
+              desc="Menampilkan terjemahan bahasa Indonesia di bawah setiap ayat"
               checked={settings.showTranslation}
               onToggle={() => onUpdate({ showTranslation: !settings.showTranslation })}
             />
             <ToggleRow
               label="Aktifkan Fitur Tafsir"
-              desc="Menampilkan tombol Tafsir Kemenag pada kartu ayat"
+              desc="Menampilkan tombol Tafsir pada kartu setiap ayat"
               checked={settings.enabled}
               onToggle={() => onUpdate({ enabled: !settings.enabled })}
             />

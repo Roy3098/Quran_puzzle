@@ -5,7 +5,12 @@ import {
   type SurahTranslationData,
 } from '../services/quranTextApi';
 import { AR, BSM, PSU, pageAyahs, sName } from '../utils/quran';
-import { useTafsirSettings } from '../utils/tafsirPrefs';
+import {
+  TAFSIR_SOURCES,
+  getTafsirSourceMeta,
+  useTafsirSettings,
+  type TafsirSourceId,
+} from '../utils/tafsirPrefs';
 import { Icon } from './Icons';
 
 interface MushafTranslationPaneProps {
@@ -33,15 +38,19 @@ export function MushafTranslationPane({
 }: MushafTranslationPaneProps) {
   const ayahs = useMemo(() => pageAyahs(page), [page]);
   const surahsOnPage = useMemo(() => PSU[page] || [], [page]);
-  const [tafsirSettings] = useTafsirSettings();
+  const [tafsirSettings, updateTafsirSettings] = useTafsirSettings();
+  const activeTafsir = useMemo(
+    () => getTafsirSourceMeta(tafsirSettings.source),
+    [tafsirSettings.source],
+  );
 
   const [translations, setTranslations] = useState<Record<number, SurahTranslationData>>({});
   const [loadingTrans, setLoadingTrans] = useState(false);
   const [transError, setTransError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
 
-  const [tafsirBySurah, setTafsirBySurah] = useState<Record<number, Record<number, string>>>({});
-  const [loadingTafsirSurah, setLoadingTafsirSurah] = useState<number | null>(null);
+  const [tafsirByKey, setTafsirByKey] = useState<Record<string, Record<number, string>>>({});
+  const [loadingTafsirKey, setLoadingTafsirKey] = useState<string | null>(null);
   const [openTafsirKeys, setOpenTafsirKeys] = useState<Set<string>>(() => new Set());
   const [closedAutoKeys, setClosedAutoKeys] = useState<Set<string>>(() => new Set());
   const [showLatin, setShowLatin] = useState(tafsirSettings.showLatinDefault);
@@ -84,25 +93,39 @@ export function MushafTranslationPane({
     };
   }, [surahsOnPage, translations, retryTick]);
 
-  // Auto-load tafsir for surahs on the page when autoExpand is enabled
+  // Auto-load tafsir when autoExpand is enabled OR when open cards exist and source switches
   useEffect(() => {
-    if (!tafsirSettings.enabled || !tafsirSettings.autoExpand) return;
-    let cancelled = false;
-    const missing = surahsOnPage.filter((s) => !tafsirBySurah[s]);
+    if (!tafsirSettings.enabled) return;
+    const openSurahs = new Set<number>();
+    if (tafsirSettings.autoExpand) {
+      for (const s of surahsOnPage) openSurahs.add(s);
+    } else {
+      for (const k of openTafsirKeys) {
+        const sNum = Number(k.split(':')[0]);
+        if (surahsOnPage.includes(sNum)) openSurahs.add(sNum);
+      }
+    }
+
+    const missing = Array.from(openSurahs).filter(
+      (s) => !tafsirByKey[`${activeTafsir.id}:${s}`],
+    );
     if (missing.length === 0) return;
 
-    setLoadingTafsirSurah(missing[0]);
+    let cancelled = false;
+    const firstCacheKey = `${activeTafsir.id}:${missing[0]}`;
+    setLoadingTafsirKey(firstCacheKey);
+
     Promise.all(
       missing.map(async (s) => ({
-        s,
-        map: await fetchSurahTafsir(s),
+        cacheKey: `${activeTafsir.id}:${s}`,
+        map: await fetchSurahTafsir(s, activeTafsir.id),
       })),
     )
       .then((items) => {
         if (cancelled) return;
-        setTafsirBySurah((prev) => {
+        setTafsirByKey((prev) => {
           const next = { ...prev };
-          for (const item of items) next[item.s] = item.map;
+          for (const item of items) next[item.cacheKey] = item.map;
           return next;
         });
       })
@@ -110,13 +133,22 @@ export function MushafTranslationPane({
         // Handled per card gracefully
       })
       .finally(() => {
-        if (!cancelled) setLoadingTafsirSurah(null);
+        if (!cancelled) {
+          setLoadingTafsirKey((cur) => (cur === firstCacheKey ? null : cur));
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [surahsOnPage, tafsirBySurah, tafsirSettings.enabled, tafsirSettings.autoExpand]);
+  }, [
+    surahsOnPage,
+    tafsirByKey,
+    tafsirSettings.enabled,
+    tafsirSettings.autoExpand,
+    openTafsirKeys,
+    activeTafsir.id,
+  ]);
 
   const handleToggleTafsir = async (s: number, a: number) => {
     const key = `${s}:${a}`;
@@ -136,16 +168,30 @@ export function MushafTranslationPane({
       });
     }
 
-    if (tafsirBySurah[s]) return;
+    const cacheKey = `${activeTafsir.id}:${s}`;
+    if (tafsirByKey[cacheKey]) return;
 
-    setLoadingTafsirSurah(s);
+    setLoadingTafsirKey(cacheKey);
     try {
-      const map = await fetchSurahTafsir(s);
-      setTafsirBySurah((prev) => ({ ...prev, [s]: map }));
+      const map = await fetchSurahTafsir(s, activeTafsir.id);
+      setTafsirByKey((prev) => ({ ...prev, [cacheKey]: map }));
     } catch {
       // Handled smoothly in inline panel
     } finally {
-      setLoadingTafsirSurah((cur) => (cur === s ? null : cur));
+      setLoadingTafsirKey((cur) => (cur === cacheKey ? null : cur));
+    }
+  };
+
+  const handleReloadTafsir = async (s: number) => {
+    const cacheKey = `${activeTafsir.id}:${s}`;
+    setLoadingTafsirKey(cacheKey);
+    try {
+      const map = await fetchSurahTafsir(s, activeTafsir.id);
+      setTafsirByKey((prev) => ({ ...prev, [cacheKey]: map }));
+    } catch {
+      // Handled smoothly in inline panel
+    } finally {
+      setLoadingTafsirKey((cur) => (cur === cacheKey ? null : cur));
     }
   };
 
@@ -167,14 +213,32 @@ export function MushafTranslationPane({
     <div className="flex flex-col gap-2.5 sm:gap-3">
       {/* Compact reading bar inside translation & tafsir mode */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <span className="text-[0.74rem] sm:text-[0.76rem] font-semibold text-[var(--mut)]">
-          Terjemah &amp; Tafsir Kemenag RI
-        </span>
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="text-[0.74rem] sm:text-[0.78rem] font-extrabold text-[var(--mut)]">
+            Terjemah &amp; {activeTafsir.name}
+          </span>
+          {tafsirSettings.enabled && (
+            <select
+              aria-label="Pilih kitab tafsir"
+              value={activeTafsir.id}
+              onChange={(e) =>
+                updateTafsirSettings({ source: e.target.value as TafsirSourceId })
+              }
+              className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 min-h-[36px] text-[0.75rem] font-extrabold text-[var(--ink)] focus:outline-none focus:border-[#7cb518]"
+            >
+              {TAFSIR_SOURCES.map((src) => (
+                <option key={src.id} value={src.id}>
+                  {src.name} ({src.langLabel})
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowLatin((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 min-h-[34px] text-[0.74rem] font-extrabold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 min-h-[36px] text-[0.74rem] font-extrabold transition-colors ${
               showLatin
                 ? 'bg-[#528807] border-[#3c6704] text-white shadow-xs'
                 : 'bg-[var(--card)] border-[var(--line)] text-[var(--mut)] hover:border-[#7cb518]'
@@ -189,7 +253,7 @@ export function MushafTranslationPane({
               type="button"
               onClick={onOpenTafsirSettings}
               aria-label="Atur tampilan tafsir dan terjemahan"
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 min-h-[34px] text-[0.74rem] font-extrabold text-[var(--ink)] hover:border-[var(--p)] transition-colors"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 min-h-[36px] text-[0.74rem] font-extrabold text-[var(--ink)] hover:border-[var(--p)] transition-colors"
             >
               <Icon name="sliders" className="text-[var(--p2)]" />
               Atur Tafsir
@@ -221,7 +285,8 @@ export function MushafTranslationPane({
         const isTafsirOpen =
           tafsirSettings.enabled &&
           (tafsirSettings.autoExpand ? !closedAutoKeys.has(key) : openTafsirKeys.has(key));
-        const tafsirText = tafsirBySurah[s]?.[a];
+        const cacheKey = `${activeTafsir.id}:${s}`;
+        const tafsirText = tafsirByKey[cacheKey]?.[a];
         const isBlurred =
           isMemorizeMasked &&
           revealedAyahKey !== key &&
@@ -280,7 +345,7 @@ export function MushafTranslationPane({
                     type="button"
                     onClick={() => onPlayAyah(s, a)}
                     aria-label={isCurrentAudio && isAudioPlaying ? 'Jeda ayat' : `Putar ayat ${s}:${a}`}
-                    className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl border text-[0.74rem] font-extrabold transition-colors ${
+                    className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl border text-[0.74rem] font-extrabold transition-colors ${
                       isCurrentAudio && isAudioPlaying
                         ? 'bg-[#528807] text-white border-[#3c6704]'
                         : 'bg-[var(--bg)] text-[var(--ink)] border-[var(--line)] hover:border-[#7cb518]'
@@ -293,9 +358,9 @@ export function MushafTranslationPane({
                   {tafsirSettings.enabled && (
                     <button
                       type="button"
-                      onClick={() => handleToggleTafsir(s, a)}
+                      onClick={() => void handleToggleTafsir(s, a)}
                       aria-expanded={isTafsirOpen}
-                      className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl border text-[0.74rem] font-extrabold transition-colors ${
+                      className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl border text-[0.74rem] font-extrabold transition-colors ${
                         isTafsirOpen
                           ? 'bg-[#528807] text-white border-[#3c6704]'
                           : 'bg-[var(--bg)] text-[var(--p2)] border-[var(--line)] hover:border-[#7cb518]'
@@ -355,7 +420,7 @@ export function MushafTranslationPane({
                 >
                   <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-[var(--line)]">
                     <b className="text-[0.82rem] font-extrabold text-[var(--p2)]">
-                      Tafsir Kemenag · {sName(s)} Ayat {a}
+                      {activeTafsir.name} · {sName(s)} Ayat {a}
                     </b>
                     {onOpenTafsirSettings && (
                       <button
@@ -363,20 +428,28 @@ export function MushafTranslationPane({
                         onClick={onOpenTafsirSettings}
                         className="text-[0.74rem] font-bold text-[var(--mut)] hover:text-[var(--p2)]"
                       >
-                        Atur
+                        Ganti / Atur
                       </button>
                     )}
                   </div>
-                  {loadingTafsirSurah === s && !tafsirText ? (
-                    <p className="text-[var(--mut)]">Memuat tafsir ayat...</p>
+                  {loadingTafsirKey === cacheKey && !tafsirText ? (
+                    <p className="text-[var(--mut)]">Memuat {activeTafsir.name}...</p>
                   ) : tafsirText ? (
-                    <p className="whitespace-pre-line text-[var(--ink)]">{tafsirText}</p>
+                    <p
+                      dir={activeTafsir.rtl ? 'rtl' : 'ltr'}
+                      className={`whitespace-pre-line text-[var(--ink)] ${
+                        activeTafsir.rtl ? 'text-right leading-[1.95]' : ''
+                      }`}
+                      style={activeTafsir.rtl ? { fontFamily: 'var(--ar)' } : undefined}
+                    >
+                      {tafsirText}
+                    </p>
                   ) : (
                     <div className="flex items-center justify-between gap-2 text-[var(--mut)]">
-                      <span>Tafsir tidak dapat dimuat saat ini.</span>
+                      <span>{activeTafsir.name} tidak dapat dimuat saat ini.</span>
                       <button
                         type="button"
-                        onClick={() => void handleToggleTafsir(s, a)}
+                        onClick={() => void handleReloadTafsir(s)}
                         className="font-bold text-[var(--p2)] underline"
                       >
                         Muat ulang

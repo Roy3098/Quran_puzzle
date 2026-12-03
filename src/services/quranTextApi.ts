@@ -1,3 +1,5 @@
+import { getTafsirSourceMeta, type TafsirSourceId } from '../utils/tafsirPrefs';
+
 export interface AyahTranslationEntry {
   nomorAyat: number;
   teksLatin: string;
@@ -15,8 +17,23 @@ export interface SurahTranslationData {
 const translationCache = new Map<number, SurahTranslationData>();
 const translationInFlight = new Map<number, Promise<SurahTranslationData>>();
 
-const tafsirCache = new Map<number, Record<number, string>>();
-const tafsirInFlight = new Map<number, Promise<Record<number, string>>>();
+const tafsirCache = new Map<string, Record<number, string>>();
+const tafsirInFlight = new Map<string, Promise<Record<number, string>>>();
+
+function cleanTafsirText(raw: string): string {
+  return raw
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 export async function fetchSurahTranslation(surah: number): Promise<SurahTranslationData> {
   const cached = translationCache.get(surah);
@@ -66,34 +83,67 @@ export async function fetchSurahTranslation(surah: number): Promise<SurahTransla
   return promise;
 }
 
-export async function fetchSurahTafsir(surah: number): Promise<Record<number, string>> {
-  const cached = tafsirCache.get(surah);
+interface RawTafsirItem {
+  ayah?: number;
+  text?: string;
+}
+
+export async function fetchSurahTafsir(
+  surah: number,
+  sourceId: TafsirSourceId = 'ibn_katsir',
+): Promise<Record<number, string>> {
+  const source = getTafsirSourceMeta(sourceId);
+  const cacheKey = `${source.id}:${surah}`;
+
+  const cached = tafsirCache.get(cacheKey);
   if (cached) return cached;
 
-  const existing = tafsirInFlight.get(surah);
+  const existing = tafsirInFlight.get(cacheKey);
   if (existing) return existing;
 
-  const promise = fetch(`https://equran.id/api/v2/tafsir/${surah}`)
+  const url = source.localDir
+    ? `${source.localDir}/${surah}.json`
+    : `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/${source.slug}/${surah}.json`;
+
+  const promise = fetch(url)
     .then(async (res) => {
-      if (!res.ok) throw new Error(`Gagal memuat tafsir (${res.status})`);
-      const json = (await res.json()) as {
-        data?: {
-          tafsir?: { ayat: number; teks: string }[];
-        };
-      };
-      if (!json?.data?.tafsir) throw new Error('Data tafsir tidak tersedia');
+      if (!res.ok) throw new Error(`Gagal memuat ${source.name} (${res.status})`);
+      const json = (await res.json()) as
+        | Record<string, string>
+        | RawTafsirItem[]
+        | { ayahs?: RawTafsirItem[] };
 
       const map: Record<number, string> = {};
-      for (const item of json.data.tafsir) {
-        map[item.ayat] = item.teks;
+      if (source.localDir && json && !Array.isArray(json) && !('ayahs' in json)) {
+        for (const [k, v] of Object.entries(json as Record<string, string>)) {
+          const ayahNum = Number(k);
+          if (Number.isFinite(ayahNum) && typeof v === 'string' && v.trim()) {
+            map[ayahNum] = cleanTafsirText(v);
+          }
+        }
+      } else {
+        const items = Array.isArray(json)
+          ? json
+          : Array.isArray((json as { ayahs?: RawTafsirItem[] })?.ayahs)
+            ? (json as { ayahs: RawTafsirItem[] }).ayahs
+            : [];
+        for (const item of items) {
+          if (typeof item.ayah === 'number' && typeof item.text === 'string' && item.text.trim()) {
+            map[item.ayah] = cleanTafsirText(item.text);
+          }
+        }
       }
-      tafsirCache.set(surah, map);
+
+      if (Object.keys(map).length === 0) {
+        throw new Error(`Data ${source.name} kosong`);
+      }
+      tafsirCache.set(cacheKey, map);
       return map;
     })
     .finally(() => {
-      tafsirInFlight.delete(surah);
+      tafsirInFlight.delete(cacheKey);
     });
 
-  tafsirInFlight.set(surah, promise);
+  tafsirInFlight.set(cacheKey, promise);
   return promise;
 }

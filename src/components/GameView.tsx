@@ -38,6 +38,7 @@ interface GameViewProps {
   onPlayTone: (freq: number, dur?: number) => void;
   onToast: (msg: string) => void;
   onExit: () => void;
+  backHandlerRef?: React.MutableRefObject<(() => boolean) | null>;
 }
 
 interface PageLayoutResult {
@@ -226,6 +227,7 @@ export function GameView({
   onPlayTone,
   onToast,
   onExit,
+  backHandlerRef,
 }: GameViewProps) {
   const isTestMode = learnMode === 'test';
   const isMemorizeMode = learnMode === 'memorize';
@@ -595,8 +597,38 @@ export function GameView({
   );
 
   useEffect(() => {
+    if (!backHandlerRef) return;
+    backHandlerRef.current = () => {
+      if (tafsirSettingsOpen) {
+        setTafsirSettingsOpen(false);
+        return true;
+      }
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return true;
+      }
+      if (confirmReset) {
+        setConfirmReset(false);
+        return true;
+      }
+      if (overlay) {
+        setOverlay(null);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      backHandlerRef.current = null;
+    };
+  }, [backHandlerRef, tafsirSettingsOpen, settingsOpen, confirmReset, overlay]);
+
+  useEffect(() => {
     return () => {
       if (armTimerRef.current) window.clearTimeout(armTimerRef.current);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
     };
   }, []);
 
@@ -712,8 +744,8 @@ export function GameView({
         window.setTimeout(() => {
           spawnConfetti();
           setOverlay({
-            title: 'Hebat!',
-            msg: `Halaman ${pg} selesai. Bonus +50 bintang!`,
+            title: 'MasyaAllah, Hebat!',
+            msg: `Halaman ${pg} selesai! Kamu dapat bonus +50 bintang!`,
             win: true,
             rating,
             mistakes,
@@ -737,8 +769,8 @@ export function GameView({
         window.setTimeout(() => {
           onPlayTone(150, 0.4);
           setOverlay({
-            title: 'Yah, nyawa habis!',
-            msg: 'Tenang, ayo coba lagi ya. Kamu pasti bisa!',
+            title: 'Ayo Coba Lagi!',
+            msg: 'Jangan menyerah ya, kamu pasti bisa menyelesaikan halaman ini!',
             win: false,
             rating: 0,
             mistakes: nextMistakes,
@@ -892,7 +924,7 @@ export function GameView({
 
             {/* Pojok Kanan Atas: Switcher Mushaf Biasa <-> Terjemah & Tafsir */}
             <div
-              className="inline-flex items-center p-0.5 rounded-[14px] bg-[var(--card)] shadow-[0_4px_0_rgba(19,42,62,0.14)] shrink-0"
+              className="inline-flex items-center p-1 rounded-[16px] bg-[var(--card)] shadow-[0_4px_0_rgba(19,42,62,0.14)] shrink-0"
               role="tablist"
               aria-label="Pilih tampilan mushaf atau terjemahan"
             >
@@ -901,7 +933,7 @@ export function GameView({
                 role="tab"
                 aria-selected={viewMode === 'mushaf'}
                 onClick={() => setViewMode('mushaf')}
-                className={`inline-flex items-center gap-1 min-h-[34px] px-1.5 sm:px-2.5 rounded-[11px] text-[0.68rem] sm:text-[0.75rem] font-extrabold whitespace-nowrap transition-colors ${
+                className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 rounded-[12px] text-[0.74rem] sm:text-[0.8rem] font-extrabold whitespace-nowrap transition-colors ${
                   viewMode === 'mushaf'
                     ? 'bg-[#528807] text-white shadow-[0_2px_0_#3c6704]'
                     : 'text-[var(--mut)] hover:text-[var(--ink)]'
@@ -915,7 +947,7 @@ export function GameView({
                 role="tab"
                 aria-selected={viewMode === 'translation'}
                 onClick={() => setViewMode('translation')}
-                className={`inline-flex items-center gap-1 min-h-[34px] px-1.5 sm:px-2.5 rounded-[11px] text-[0.68rem] sm:text-[0.75rem] font-extrabold whitespace-nowrap transition-colors ${
+                className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 rounded-[12px] text-[0.74rem] sm:text-[0.8rem] font-extrabold whitespace-nowrap transition-colors ${
                   viewMode === 'translation'
                     ? 'bg-[#528807] text-white shadow-[0_2px_0_#3c6704]'
                     : 'text-[var(--mut)] hover:text-[var(--ink)]'
@@ -1185,8 +1217,8 @@ export function GameView({
         {showPuzzleUI ? (
           <div className="ac-tray">
             <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-              <div className="flex items-center gap-1.5 font-extrabold text-[0.86rem]">
-                <span>Ketuk kata berikutnya</span>
+              <div className="flex items-center gap-1.5 font-extrabold text-[0.9rem]">
+                <span>Pilih kata yang benar</span>
                 {combo >= 2 && (
                   <span className="inline-flex items-center rounded-full bg-[#fff3d6] dark:bg-[#4a3210] text-[#d97706] dark:text-[#ffd466] px-2 py-0.5 text-[0.72rem] font-extrabold tabular">
                     🔥 x{combo}
